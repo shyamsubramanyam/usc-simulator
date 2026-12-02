@@ -221,7 +221,7 @@ let lastH=G.hour();
 G.hooks.push(()=>{const h=G.hour(),day=Math.floor(S.gt/1440);if(h!==lastH){for(const[th,id,from,body]of TEXTS){const crossed=lastH<=h?(lastH<th&&h>=th):(lastH<th||h>=th);if(crossed&&S.msgSeen[id]!==day){S.msgSeen[id]=day;text(from,body);}}
   const soon=W.weatherAt(S.gt+180);if(soon.rain>0.1&&!(G.wx&&G.wx.rain>0.05)&&S.msgSeen.rain!==day){S.msgSeen.rain=day;text('Housemate (Palms)',"It's about to rain. In LA. Bring a jacket, 28th St turns into a river.");}
   lastH=h;}});
-function phone(app){const apps=[['bank','Bank'],['msgs','Messages'],['wx','Weather'],['gig','TrojanEats'],['map','Map'],['todo','Missions']];
+function phone(app){if(app&&G.appHandlers&&G.appHandlers[app]){G.appHandlers[app]();return;}const apps=[['bank','Bank'],['msgs','Messages'],['wx','Weather'],['gig','TrojanEats'],['map','Map'],['todo','Missions']].concat(G.extraApps||[]);
   const home=`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${apps.map(a=>`<button class="btn ${a[0]==='gig'?'gold':''}" data-app="${a[0]}" style="min-height:74px">${esc(a[1])}${a[0]==='msgs'&&S.msgs.some(m=>!m.read)?' ●':''}</button>`).join('')}</div>`;
   let body=home,title='Phone',sub=G.fmtTime(S.gt);
   if(app==='bank'){title='Cardinal Bank';sub='Checking ····'+String(1000+(S.char.name.length*137)%9000).slice(-4);
