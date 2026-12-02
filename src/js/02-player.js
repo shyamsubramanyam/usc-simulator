@@ -234,7 +234,7 @@ function updateMarkers(t){for(const m of markers){m.r.rotation.y=t*0.8;m.r.posit
 
 /* ---------- main loop ---------- */
 let started=false,last=performance.now(),saveT=0;
-const hooks=[];GAME.hooks=hooks;
+const hooks=[];GAME.hooks=hooks;GAME.readyQ=[];
 GAME.render=()=>renderer.render(scene,camera);
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,(now-last)/1000);last=now;const t=now/1000;
   if(!started){return;}
@@ -251,7 +251,7 @@ GAME.isStarted=()=>started;
 
 /* ---------- boot ---------- */
 (function boot(){const steps=W.build();let i=0;const n=steps.length;
-  const next=()=>{if(i>=n){addPlaceHotspots();setLoad(1,'Campus ready. Fight On.');GAME.ready=true;$('play').disabled=false;$('tcust').disabled=false;GAME.onReady&&GAME.onReady();return;}
+  const next=()=>{if(i>=n){addPlaceHotspots();for(const f of GAME.readyQ){try{f();}catch(e){console.error(e);}}setLoad(1,'Campus ready. Fight On.');GAME.ready=true;$('play').disabled=false;$('tcust').disabled=false;GAME.onReady&&GAME.onReady();return;}
     setLoad(i/n,steps[i][0]);setTimeout(()=>{try{steps[i][1]();}catch(e){console.error(e);}i++;next();},30);};next();})();
 $('play').addEventListener('click',()=>{GAME.audioInit&&GAME.audioInit();GAME.start();});
 $('bSpeed').addEventListener('click',()=>actions.KeyF());

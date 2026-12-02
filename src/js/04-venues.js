@@ -305,7 +305,8 @@ G.placeAct=p=>{if(p.id==='ministry'){if(G.openAt(6.5,18))enter('ministry');else 
   origAct(p);};
 G.placeVerb=(f=>p=>p.id==='ministry'?'Enter Ministry of Coffee':f(p))(G.placeVerb);
 
-/* ===================== CARS ===================== */
+/* ===================== CARS (built once roads exist) ===================== */
+G.readyQ.push(()=>{
 const carRoads=W.roadPolys.filter(r=>r.t==='r'&&r.w>=8&&r.p.length>=2).map(r=>{let Ln=0;const cum=[0];for(let i=1;i<r.p.length;i++){Ln+=Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);cum.push(Ln);}return{p:r.p,cum,L:Ln,w:r.w};}).filter(r=>r.L>40);
 const CARN=Math.min(90,carRoads.length*2);
 const cbG=new THREE.BoxGeometry(1.85,0.72,4.3);cbG.translate(0,0.62,0);const ccG=new THREE.BoxGeometry(1.6,0.6,2.2);ccG.translate(0,1.25,-0.2);const cwG=new THREE.BoxGeometry(1.95,0.6,3.4);cwG.translate(0,0.32,0);const hlG=new THREE.BoxGeometry(1.5,0.16,0.05);hlG.translate(0,0.75,2.16);
@@ -326,4 +327,5 @@ G.hooks.push((dt,t)=>{const inside=!!P.inside;const night=G.hour()<6.5||G.hour()
   cBody.instanceMatrix.needsUpdate=cCab.instanceMatrix.needsUpdate=cWh.instanceMatrix.needsUpdate=cHl.instanceMatrix.needsUpdate=true;});
 function carPos(rd,s,d){const c=rd.cum;let k=1;while(k<c.length-1&&c[k]<s)k++;const a=rd.p[k-1],b=rd.p[k];const f=(s-c[k-1])/((c[k]-c[k-1])||1);const dx=b[0]-a[0],dz=b[1]-a[1],Ln=Math.hypot(dx,dz)||1;const off=Math.min(rd.w/4,3.2)*d;
   return[a[0]+dx*f+(-dz/Ln)*off,a[1]+dz*f+(dx/Ln)*off,Math.atan2(dx*d,dz*d)];}
+});
 }

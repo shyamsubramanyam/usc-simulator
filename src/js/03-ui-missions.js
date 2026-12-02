@@ -188,7 +188,8 @@ function customize(fromTitle){const C=S.char;
 G.customize=customize;
 $('tcust').onclick=()=>customize(true);
 
-/* ---------- NPC crowd ---------- */
+/* ---------- NPC crowd (built once roads exist) ---------- */
+G.readyQ.push(()=>{
 const paths=W.roadPolys.filter(r=>r.t==='f'&&r.p.length>=2).map(r=>{let L=0;const cum=[0];for(let i=1;i<r.p.length;i++){L+=Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);cum.push(L);}return{p:r.p,cum,L};}).filter(q=>q.L>25&&q.p[0][1]>-1000&&q.p[0][1]<320);
 const NPCN=Math.min(170,paths.length);const npcs=[];
 const bodyG=new THREE.BoxGeometry(0.5,0.68,0.3);bodyG.translate(0,1.22,0);const legG=new THREE.BoxGeometry(0.42,0.88,0.24);legG.translate(0,0.44,0);const headG=new THREE.BoxGeometry(0.3,0.32,0.3);headG.translate(0,1.74,0);
@@ -215,6 +216,7 @@ G.npcNear=()=>{if(P.inside)return null;let best=null,bd=2.3;for(let i=0;i<NPCN;i
   return{label:()=>'Talk to a Trojan',fn:()=>{const wet=G.wx&&G.wx.rain>0.05,h=G.hour();let line=CHAT[Math.floor(Math.random()*CHAT.length)];if(wet&&Math.random()<0.5)line="It's raining. In LA. Classes should be cancelled.";else if((h>=22||h<4)&&Math.random()<0.5)line='Are you going to Sigma Chi tonight? I heard the password is something about gold.';
     toast('"'+line+'"');spirit(0.2);}};};
 
+});
 /* ---------- drunk vision (post-process) ---------- */
 const rt=new THREE.WebGLRenderTarget(2,2);const pS=new THREE.Scene(),pC=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const pM=new THREE.ShaderMaterial({uniforms:{tD:{value:rt.texture},k:{value:0},tm:{value:0},res:{value:new THREE.Vector2(1,1)}},depthTest:false,depthWrite:false,
