@@ -10,10 +10,11 @@ const SKIN=['#f1d1b5','#e0b18e','#c68c5e','#8d5a3b','#5a3a26'],HAIR=['#1b1310','
 SHIRT=[['Cardinal tee','#990000'],['Gold tee','#ffcc00'],['White tee','#f2f2f2'],['Black hoodie','#1d1d1f'],['Heather grey','#9b9b9b'],['Navy','#1f2d4d']],
 PANTS=[['Jeans','#2e4a72'],['Khakis','#b59f7a'],['Black','#202020'],['Grey sweats','#7c7c7c'],['Cardinal sweats','#7a0000']],
 HATS=['None','Cardinal cap','Gold beanie','Backwards cap'],HSTY=['Short','Long','Buzz','Bun'],BUILD=['Slim','Average','Broad'];
-const DEF={money:60,spirit:0,hunger:75,energy:85,buzz:0,know:0,done:{},cur:0,pw:false,
+const DEF={money:200,spirit:0,hunger:75,energy:85,buzz:0,know:0,done:{},cur:0,pw:false,
   char:{name:'Trojan',age:21,build:1,skin:1,hair:0,hs:0,shirt:0,pants:0,hat:1},q:'high',snd:true,mus:false,hol:false,keys:true};
 let S;try{S=Object.assign(JSON.parse(JSON.stringify(DEF)),JSON.parse(localStorage.getItem('uscsim1')||'{}'));}catch(e){S=JSON.parse(JSON.stringify(DEF));}
 S.char=Object.assign({},DEF.char,S.char||{});
+if(!S.start200){S.start200=true;if(S.money<200)S.money=200;}
 S.gt=laNowMin();
 const save=()=>{try{localStorage.setItem('uscsim1',JSON.stringify(S));}catch(e){}};
 GAME.S=S;GAME.save=save;
