@@ -562,7 +562,7 @@ function updateHUD(dt){$('clock').textContent=fmtTime(S.gt);$('day').textContent
 
 /* ---------- interaction prompt ---------- */
 const hotspots=[];GAME.hotspots=hotspots;
-for(const mk of markers){hotspots.push({out:true,x:mk.p.x,z:mk.p.z,r:3.2,label:()=>GAME.placeVerb?GAME.placeVerb(mk.p):mk.p.n,fn:()=>GAME.placeAct?GAME.placeAct(mk.p):toast(mk.p.n+' — '+mk.p.d)});}
+function addPlaceHotspots(){for(const mk of markers){hotspots.push({out:true,x:mk.p.x,z:mk.p.z,r:3.2,label:()=>GAME.placeVerb?GAME.placeVerb(mk.p):mk.p.n,fn:()=>GAME.placeAct?GAME.placeAct(mk.p):toast(mk.p.n+' — '+mk.p.d)});}}
 let curHot=null;
 function findHot(){let best=null,bd=1e9;for(const h of hotspots){if(!!h.room!==!!PLY.inside||(h.room&&h.room!==PLY.inside))continue;const p=h.pos?h.pos():[h.x,h.z];const d=Math.hypot(p[0]-PLY.pos.x,p[1]-PLY.pos.z);if(d<(h.r||2)&&d<bd&&Math.abs(PLY.pos.y-(h.y||0))<3){bd=d;best=h;}}
   if(!best&&!PLY.inside&&bike.visible&&bike.position.distanceTo(PLY.pos)<2.4)best={label:()=>PLY.bike?'Get off bike':'Ride bike',fn:useBike};
@@ -597,7 +597,7 @@ GAME.isStarted=()=>started;
 
 /* ---------- boot ---------- */
 (function boot(){const steps=W.build();let i=0;const n=steps.length;
-  const next=()=>{if(i>=n){setLoad(1,'Campus ready. Fight On.');GAME.ready=true;$('play').disabled=false;$('tcust').disabled=false;GAME.onReady&&GAME.onReady();return;}
+  const next=()=>{if(i>=n){addPlaceHotspots();setLoad(1,'Campus ready. Fight On.');GAME.ready=true;$('play').disabled=false;$('tcust').disabled=false;GAME.onReady&&GAME.onReady();return;}
     setLoad(i/n,steps[i][0]);setTimeout(()=>{try{steps[i][1]();}catch(e){console.error(e);}i++;next();},30);};next();})();
 $('play').addEventListener('click',()=>{GAME.audioInit&&GAME.audioInit();GAME.start();});
 $('bSpeed').addEventListener('click',()=>actions.KeyF());
