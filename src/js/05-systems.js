@@ -34,7 +34,7 @@ function ust(t){let i=0;while(i<TEN.length-2&&TEN[i+1]<t)i++;const f=clamp((t-TE
 function sprd(b){if(b.rtg==='UST')return 0;const T=yrs(b);return OAS[b.rtg]*b.mult*(1+0.18*clamp((T-7)/20,-0.3,1))*(1+MK.cr/100)+(MK.id[b.id]||0);}
 const yld=b=>ust(yrs(b))+sprd(b)/100;
 function px(c,y,T){const n=Math.max(T*2,0.02),r=y/200;return c/2*(1-Math.pow(1+r,-n))/r+100*Math.pow(1+r,-n);}
-function quote(b){const T=yrs(b),y=yld(b),h=HS[b.rtg]/100;const mid=px(b.cpn,y,T);return{T,y,mid,bid:px(b.cpn,y+h,T),ask:px(b.cpn,y-h,T),by:y+h,ay:y-h,sp:sprd(b),dv01:(px(b.cpn,y-0.01,T)-px(b.cpn,y+0.01,T))/2*1e4,dur:(px(b.cpn,y-0.01,T)-px(b.cpn,y+0.01,T))/(2*mid*0.0001)};}
+function quote(b){const T=yrs(b),y=yld(b),h=HS[b.rtg]/100*(marketOpen()?1:3);const mid=px(b.cpn,y,T);return{T,y,mid,bid:px(b.cpn,y+h,T),ask:px(b.cpn,y-h,T),by:y+h,ay:y-h,sp:sprd(b),dv01:(px(b.cpn,y-0.01,T)-px(b.cpn,y+0.01,T))/2*1e4,dur:(px(b.cpn,y-0.01,T)-px(b.cpn,y+0.01,T))/(2*mid*0.0001)};}
 const p32=p=>{const w=Math.floor(p);const f=(p-w)*32;const t=Math.floor(f);const plus=f-t>=0.5?'+':'';return w+'-'+String(t).padStart(2,'0')+plus;};
 const pxs=(b,p)=>b.rtg==='UST'?p32(p):p.toFixed(3);
 function marketOpen(gt=S.gt){const d=new Date(gt*60000);const dow=d.getUTCDay();const m=d.getUTCHours()*60+d.getUTCMinutes();return dow>0&&dow<6&&m>=300&&m<840;}
@@ -56,22 +56,22 @@ function issuerNews(){const corp=BONDS.filter(b=>b.rtg!=='UST');const b=corp[Mat
 function addNews(t){MK.news.unshift([S.gt,t]);if(MK.news.length>40)MK.news.length=40;if(G.termOpen&&G.termScr!=='NEWS')toast('[TERMINAL] '+t);}
 function step(){let dm=S.gt-MK.last;if(dm<=0){MK.last=S.gt;return;}dm=Math.min(dm,600);MK.last=S.gt;const open=marketOpen();
   if(open&&!MK.wasOpen){MK.lvl+=gauss()*0.03;MK.cr+=gauss()*0.8;MK.open0=snap();addNews('Market open. Overnight: '+(MK.lvl>0?'Treasuries weaker':'Treasuries firmer')+'.');}
-  MK.wasOpen=open;if(!open)return;const sq=Math.sqrt(dm);
+  MK.wasOpen=open;const sq=Math.sqrt(dm)*(open?1:0.3);
   MK.lvl+=gauss()*0.0016*sq-MK.lvl*0.0002*dm;MK.slp+=gauss()*0.0008*sq;MK.cur+=gauss()*0.0005*sq;MK.cr+=gauss()*0.06*sq-MK.cr*0.0004*dm;
   for(const b of BONDS)if(b.rtg!=='UST')MK.id[b.id]=(MK.id[b.id]||0)*(1-0.0003*dm)+gauss()*0.12*sq*VOL[b.rtg];
   for(const id in MK.pos){const p=MK.pos[id],b=BY[id];MK.carry+=p.q*1e6*(b.cpn-(ust(0.25)+0.1))/100*dm/525960;}
-  if(Math.random()<dm/55){Math.random()<0.55?((n)=>{n[0]();addNews(n[1]);})(NEWS[Math.floor(Math.random()*NEWS.length)]):addNews(issuerNews());}
+  if(open&&Math.random()<dm/55){Math.random()<0.55?((n)=>{n[0]();addNews(n[1]);})(NEWS[Math.floor(Math.random()*NEWS.length)]):addNews(issuerNews());}
   const tot=pnl().tot;if(MK.trades>0&&tot>=25000)G.complete('pnl');}
 function snap(){const o={};for(const b of BONDS)o[b.id]=yld(b);return o;}
 if(!MK.open0)MK.open0=snap();
 function pnl(){let un=0,dv=0;for(const id in MK.pos){const p=MK.pos[id],q=quote(BY[id]);const mark=p.q>0?q.bid:q.ask;un+=(mark-p.avg)*p.q*1e4;dv+=q.dv01*p.q;}return{un,dv,real:MK.real,carry:MK.carry,tot:un+MK.real+MK.carry};}
-function trade(id,side,q){const b=BY[id];if(!b)return'Unknown security '+id;if(!marketOpen())return'Market closed. Bonds trade 5:00am–2:00pm PT, Mon–Fri.';
+function trade(id,side,q){const b=BY[id];if(!b)return'Unknown security '+id;const ah=!marketOpen();
   q=Math.round(q*10)/10;if(!(q>0&&q<=50))return'Size must be 0.1–50 (MM face).';const qt=quote(b);const px_=side>0?qt.ask:qt.bid;const p=MK.pos[id]||{q:0,avg:0};const nq=p.q+side*q;
   if(Math.abs(nq)>50)return'Line limit: 50MM per security.';const g=pnl();const ndv=Math.abs(g.dv+side*q*qt.dv01);if(ndv>150000&&ndv>Math.abs(g.dv))return'Risk limit: book DV01 would exceed $150,000.';
   if(p.q===0||Math.sign(p.q)===side){p.avg=(p.avg*Math.abs(p.q)+px_*q)/(Math.abs(p.q)+q);p.q=nq;}
   else{const close=Math.min(q,Math.abs(p.q));MK.real+=(px_-p.avg)*close*1e4*Math.sign(p.q);p.q=nq;if(Math.abs(p.q)<1e-9)p.q=0;else if(Math.sign(p.q)===side)p.avg=px_;}
   if(p.q===0)delete MK.pos[id];else MK.pos[id]=p;MK.trades++;G.complete('bbg');G.sfx('ding');G.save();
-  return(side>0?'BOUGHT ':'SOLD ')+q+'MM '+b.tk+' '+b.cpn+' '+b.my+' @ '+pxs(b,px_)+' ('+(side>0?qt.ay:qt.by).toFixed(3)+'%)';}
+  return(ah?'[AFTER-HOURS, 3× wider spread] ':'')+(side>0?'BOUGHT ':'SOLD ')+q+'MM '+b.tk+' '+b.cpn+' '+b.my+' @ '+pxs(b,px_)+' ('+(side>0?qt.ay:qt.by).toFixed(3)+'%)';}
 G.hooks.push(()=>step());
 // terminal UI
 const term=document.createElement('div');term.id='term';
@@ -92,7 +92,7 @@ term.innerHTML=`<style>
 </style>
 <div class="hd"><b>USC MARSHALL TRADING LAB</b><span id="tClk"></span><span id="tMkt"></span><span id="tPnl"></span><span id="tDv"></span><span class="sp"></span><button data-sp="1">1×</button><button data-sp="10">10×</button><button data-sp="60">60×</button><button id="tX">EXIT &lt;MENU&gt;</button></div>
 <div class="cl"><label for="tcmd">&gt;</label><input id="tcmd" autocomplete="off" spellcheck="false" placeholder="ALLQ · GOVT · PORT · NEWS · CURV · DES HFT31 · BUY HFT31 5 · SELL UST10 10 · HELP   then &lt;GO&gt; (Enter)"></div>
-<div class="fk">${['ALLQ','GOVT','PORT','NEWS','CURV','DES','HELP'].map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>
+<div class="fk">${['ALLQ','GOVT','PORT','NEWS','CURV','DES','OPEN','HELP'].map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>
 <div class="bd"><div class="mn" id="tMain"></div><div class="tk" id="tTk"></div></div><div class="msg" id="tMsg"></div>
 <div class="ft">SIMULATED MARKET FOR A GAME, NOT MARKET DATA. UST curve seeded from FRED constant-maturity yields (${esc(ASOF)}); credit spreads seeded from ICE BofA OAS by rating (${esc(OASOF)}). Corporate issuers are fictional. Paper book: no real money.</div>`;
 document.body.appendChild(term);
@@ -101,7 +101,7 @@ function rowQ(b){const q=quote(b),y0=MK.open0&&MK.open0[b.id]!=null?MK.open0[b.i
   return`<tr class="r${b.id===sel?' sel':''}" data-id="${b.id}"><td class="w">${b.id}</td><td>${esc(b.name)}</td><td>${b.cpn.toFixed(3)}</td><td>${String(b.mm).padStart(2,'0')}/${b.my}</td><td class="c">${b.rtg}</td><td class="w">${pxs(b,q.bid)}</td><td class="w">${pxs(b,q.ask)}</td><td>${q.by.toFixed(3)}</td><td>${b.rtg==='UST'?'—':q.sp.toFixed(0)}</td><td class="${ch>0.05?'dn':ch<-0.05?'up':''}">${ch>=0?'+':''}${ch.toFixed(1)}</td><td>${q.dur.toFixed(2)}</td><td class="${p?(p.q>0?'up':'dn'):'dim'}">${p?(p.q>0?'+':'')+p.q:'—'}</td></tr>`;}
 const HEAD='<tr><th>SEC</th><th>ISSUER</th><th>CPN</th><th>MAT</th><th>RTG</th><th>BID</th><th>ASK</th><th>BID YLD</th><th>OAS bp</th><th>CHG bp</th><th>DUR</th><th>POS MM</th></tr>';
 function render(){const m=T$('tMain');const g=pnl();
-  T$('tClk').textContent=G.fmtTime(S.gt)+' PT';T$('tMkt').textContent=marketOpen()?'● MARKET OPEN':'○ CLOSED (opens 5:00am PT, Mon–Fri)';T$('tPnl').textContent='P&L '+fmt$(g.tot);T$('tDv').textContent='DV01 '+fmt$(g.dv);
+  T$('tClk').textContent=G.fmtTime(S.gt)+' PT';T$('tMkt').textContent=marketOpen()?'● MARKET OPEN':'◐ AFTER-HOURS · 3× wider spreads · regular session 5:00am–2:00pm PT Mon–Fri';T$('tPnl').textContent='P&L '+fmt$(g.tot);T$('tDv').textContent='DV01 '+fmt$(g.dv);
   term.querySelectorAll('.fk button').forEach(b=>b.classList.toggle('on',b.dataset.k===scr));
   if(scr==='ALLQ')m.innerHTML='<h3>ALLQ · CREDIT & RATES MONITOR</h3><table>'+HEAD+BONDS.map(rowQ).join('')+'</table><p class="dim">Click a line to load the ticket. Changes are vs. today\'s open. UST prices in 32nds.</p>';
   else if(scr==='GOVT'){const rows=TEN.map((t,i)=>{const y=ust(t),c=(y-BASE[i])*100;return`<tr><td class="w">${t<1?'3M':t+'Y'}</td><td>${esc(TK[i])}</td><td class="w">${y.toFixed(3)}</td><td>${BASE[i].toFixed(3)}</td><td class="${c>0.05?'dn':c<-0.05?'up':''}">${c>=0?'+':''}${c.toFixed(1)}</td></tr>`;}).join('');
@@ -113,7 +113,7 @@ function render(){const m=T$('tMain');const g=pnl();
   else if(scr==='NEWS')m.innerHTML='<h3>NEWS · TOP HEADLINES [SIMULATED]</h3>'+(MK.news.length?MK.news.map(n=>`<div style="padding:4px 0;border-bottom:1px solid #1a1000"><span class="c">${esc(G.fmtTime(n[0]))}</span> <span class="w">${esc(n[1])}</span></div>`).join(''):'<p class="dim">No headlines yet. News crosses during market hours.</p>');
   else if(scr==='CURV'){m.innerHTML='<h3>CURV · UST CURVE NOW vs FRED CLOSE</h3><canvas id="tCv" style="width:100%;height:320px;display:block"></canvas><p class="dim">Amber: live sim. Grey dashed: FRED close '+esc(ASOF)+'.</p>';drawCurve();}
   else if(scr==='DES'){const b=BY[sel],q=quote(b);m.innerHTML=`<h3>DES · ${b.id}</h3><table style="max-width:520px">${[['Issuer',b.name+(b.rtg==='UST'?'':' (fictional)')],['Ticker',b.tk],['Sector',b.sec],['Rating (sim)',b.rtg],['Coupon',b.cpn.toFixed(3)+'% semi-annual'],['Maturity',String(b.mm).padStart(2,'0')+'/15/'+b.my],['Years to maturity',q.T.toFixed(2)],['Mid price',pxs(b,q.mid)],['Mid yield',q.y.toFixed(3)+'%'],['OAS vs UST',b.rtg==='UST'?'—':q.sp.toFixed(0)+' bp'],['Mod. duration',q.dur.toFixed(2)],['DV01 per 1MM','$'+q.dv01.toFixed(0)],['Bid/ask (yield)',(HS[b.rtg]*2).toFixed(1)+' bp']].map(r=>`<tr><td class="w">${esc(r[0])}</td><td></td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;}
-  else m.innerHTML=`<h3>HELP</h3><table style="max-width:620px">${[['ALLQ','All quotes: Treasuries + corporate credit'],['GOVT','Treasury curve vs. FRED close'],['PORT','Positions, P&L, DV01, carry'],['NEWS','Headlines that move the market'],['CURV','Yield curve chart'],['DES <SEC>','Bond description, e.g. DES HFT31'],['BUY <SEC> <MM>','Buy at the ask, e.g. BUY TRJ34 5'],['SELL <SEC> <MM>','Sell at the bid (shorts allowed)'],['SPEED 1|10|60','Game-time speed while you watch'],['EXIT','Back to Fertitta Hall']].map(r=>`<tr><td class="w">${esc(r[0])}</td><td></td><td style="text-align:left">${esc(r[1])}</td></tr>`).join('')}</table><p class="dim">Price = PV of semi-annual coupons at (UST interpolated + OAS). P&L marks longs at the bid and shorts at the ask. Carry accrues coupon minus repo (3M bill + 10bp). Make +$25,000 for the mission.</p>`;
+  else m.innerHTML=`<h3>HELP</h3><table style="max-width:620px">${[['ALLQ','All quotes: Treasuries + corporate credit'],['GOVT','Treasury curve vs. FRED close'],['PORT','Positions, P&L, DV01, carry'],['NEWS','Headlines that move the market'],['CURV','Yield curve chart'],['DES <SEC>','Bond description, e.g. DES HFT31'],['BUY <SEC> <MM>','Buy at the ask, e.g. BUY TRJ34 5'],['SELL <SEC> <MM>','Sell at the bid (shorts allowed)'],['OPEN','Skip ahead to the next 5:00am market open'],['SPEED 1|10|60','Game-time speed while you watch'],['EXIT','Back to Fertitta Hall']].map(r=>`<tr><td class="w">${esc(r[0])}</td><td></td><td style="text-align:left">${esc(r[1])}</td></tr>`).join('')}</table><p class="dim">Price = PV of semi-annual coupons at (UST interpolated + OAS). P&L marks longs at the bid and shorts at the ask. Carry accrues coupon minus repo (3M bill + 10bp). Make +$25,000 for the mission.</p>`;
   m.querySelectorAll('tr.r').forEach(tr=>tr.onclick=()=>{sel=tr.dataset.id;renderTicket();render();});
   T$('tMsg').textContent=lastMsg;renderTicketPx();}
 function drawCurve(){const cv=T$('tCv');if(!cv)return;const w=cv.clientWidth,h=cv.clientHeight;cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio;const g=cv.getContext('2d');g.scale(devicePixelRatio,devicePixelRatio);
@@ -135,6 +135,7 @@ function cmd(raw){const c=raw.trim().toUpperCase().split(/\s+/);if(!c[0])return;
   if(['ALLQ','GOVT','PORT','NEWS','CURV','HELP'].includes(k)){scr=k;lastMsg='';}
   else if(k==='DES'){if(c[1]&&BY[c[1]])sel=c[1];scr='DES';renderTicket();}
   else if(k==='BUY'||k==='SELL'){if(!BY[c[1]]){lastMsg='Unknown security. Try ALLQ for the list.';}else{sel=c[1];side=k==='BUY'?1:-1;size=parseFloat(c[2])||size;renderTicket();lastMsg=trade(sel,side,size);}}
+  else if(k==='OPEN'){if(marketOpen())lastMsg='Market is already open.';else{let m=S.gt;do{m+=1;}while(!marketOpen(m));G.advance(m-S.gt);step();lastMsg='Skipped to the open: '+G.fmtTime(S.gt)+'.';}}
   else if(k==='SPEED'){G.setSpeed([1,10,60].includes(+c[1])?+c[1]:1);lastMsg='Speed '+(c[1]||1)+'×';}
   else if(k==='EXIT'||k==='MENU'){closeTerm();return;}
   else if(BY[k]){sel=k;scr='DES';renderTicket();}
@@ -146,7 +147,7 @@ term.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{G.setSpeed(+b.datas
 T$('tX').onclick=()=>closeTerm();
 let tInt=null;
 G.terminal=()=>{if(S.stinky){toast('The student at the next terminal asks you to leave. Politely, but firmly.');return;}term.classList.add('on');G.termOpen=true;G.termScr=scr;G.setUI(true);G.timeRunsInUI=true;renderTicket();render();tInt=setInterval(render,600);setTimeout(()=>T$('tcmd').focus(),50);
-  if(!marketOpen())lastMsg='Market is closed. Quotes are indicative. Bonds trade 5:00am–2:00pm PT, Mon–Fri. Use 60× to fast-forward.';render();};
+  if(!marketOpen())lastMsg='After-hours: you can still trade, but spreads are 3× wider and the market barely moves. Type OPEN to skip to the 5:00am open, or use 60×.';render();};
 function closeTerm(){term.classList.remove('on');G.termOpen=false;G.setUI(false);G.timeRunsInUI=false;clearInterval(tInt);G.setSpeed(1);G.save();}
 G.closeTerm=closeTerm;
 

@@ -290,9 +290,13 @@ const ms=room('marshall','Fertitta Hall · Marshall',22,16,4.6,{floor:L(0xffffff
   const lbl=textTex(['USC MARSHALL · TRADING LAB'],{w:1024,h:120,size:64,fg:'#990000',font:'Oswald'});r.plane(8,0.9,lbl,0,3.2,-7.84);
   const cls=textTex(['LECTURE HALL →'],{w:512,h:100,size:56,fg:'#fff',bg:'#990000'});r.plane(2.2,0.42,cls,10.84,2.4,-5,-Math.PI/2);
   r.light(0xffffff,1.0,-5,4.2,-2);r.light(0xffffff,1.0,5,4.2,-2);r.light(0xffffff,0.8,0,4.2,4);
-  r.hot(-4.1,-1.3,1.6,()=>'Use the Bloomberg Terminal',()=>G.terminal());
+  r.hot(-4.1,-1.3,1.9,()=>'Use the Bloomberg Terminal',()=>G.terminal());
+  {const ring=new THREE.Mesh(new THREE.TorusGeometry(0.7,0.07,8,28),new THREE.MeshBasicMaterial({color:0xffcc00}));ring.rotation.x=Math.PI/2;ring.position.set(-4.1,0.05,-1.1);r.g.add(ring);
+   const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,4.4,14,1,true),new THREE.MeshBasicMaterial({color:0xffcc00,transparent:true,opacity:0.14,depthWrite:false,side:THREE.DoubleSide}));beam.position.set(-4.1,2.2,-1.1);r.g.add(beam);
+   r.label('BLOOMBERG TERMINAL',-4.1,2.3,-2.0);r.upd.push((dt,t)=>{ring.rotation.z=t;});}
   r.hot(10,-5,1.8,()=>'Attend a lecture',()=>G.lecture(PL.jff));
   r.hot(-9,4,1.8,()=>'Tutoring gig at the learning center (2h, +$40)',()=>{if(!G.openAt(9,21)){toast('The learning center is closed.');return;}if(S.energy<15){toast('Too tired to tutor.');return;}G.advance(120);S.energy-=10;S.know+=1;G.earn(40,'tutoring');});
+  r.onEnter=()=>setTimeout(()=>toast('Trading lab: the Bloomberg Terminal is the desk with the gold ring.'),700);
   r.upd.push(dt=>{tick.offset.x=(tick.offset.x+dt*0.03)%1;});}
 
 /* ---------- Ministry / other outdoor hooks ---------- */
