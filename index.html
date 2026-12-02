@@ -136,7 +136,7 @@ input[type=text],input[type=number]{font:16px Inter;background:#2a1515;color:#ff
 <div class="hud" id="topr"><button class="btn gold" id="bTodo">Things to do (L)</button><button class="btn" id="bMap">Map (M)</button><button class="btn" id="bSpeed">1×</button><button class="btn alt" id="bMenu">Menu</button></div>
 <div class="hud" id="mission"><b id="mt">—</b><div id="mdsc"></div><div class="d" id="mdist"></div></div>
 <svg id="arrow" viewBox="0 0 44 44"><g id="arrg"><path d="M22 3 L36 36 L22 28 L8 36 Z" fill="#ffcc00" stroke="#4a0000" stroke-width="2.5"/></g></svg>
-<div class="hud" id="keys"><kbd>WASD</kbd>move <kbd>Shift</kbd>run <kbd>Space</kbd>jump <kbd>E</kbd>use <kbd>B</kbd>bike <kbd>R</kbd>swing <kbd>T</kbd>throw football <kbd>G</kbd>Fight On ✌ <kbd>V</kbd>1st person <kbd>F</kbd>fast-forward <kbd>N</kbd>+1 hour <kbd>J</kbd>next mission <kbd>L</kbd>things to do <kbd>M</kbd>map <kbd>H</kbd>hide keys · hold into a wall to climb · drag to look, scroll to zoom</div>
+<div class="hud" id="keys"><kbd>WASD</kbd>move <kbd>Shift</kbd>run <kbd>Space</kbd>jump <kbd>E</kbd>use <kbd>B</kbd>bike <kbd>R</kbd>swing <kbd>T</kbd>throw football <kbd>G</kbd>Fight On ✌ <kbd>K</kbd>smoke <kbd>P</kbd>phone <kbd>V</kbd>1st person <kbd>F</kbd>fast-forward <kbd>N</kbd>+1 hour <kbd>J</kbd>next mission <kbd>L</kbd>things to do <kbd>M</kbd>map <kbd>H</kbd>hide keys · hold into a wall to climb · your car is parked at Palms (E to drive) · drag to look, scroll to zoom</div>
 <div id="prompt"></div>
 <div id="toasts"></div>
 
@@ -562,21 +562,21 @@ GAME.toast=toast;
 const balls=[];const ballG=new THREE.SphereGeometry(0.15,10,8);ballG.scale(1,1,1.7);const ballM=new THREE.MeshLambertMaterial({color:0x7a3e1a});
 const rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:0xffffff}));rope.visible=false;rope.frustumCulled=false;scene.add(rope);
 const camFwd=()=>new THREE.Vector3(-Math.sin(cy),0,-Math.cos(cy));
-actions.Space=()=>{if(PLY.bike){if(PLY.onG){PLY.vel.y=4.6;PLY.onG=false;GAME.sfx&&GAME.sfx('jump');}return;}if(PLY.swing)return;PLY.jumpBuf=0.14;};
+actions.Space=()=>{if(PLY.car)return;if(PLY.bike){if(PLY.onG){PLY.vel.y=4.6;PLY.onG=false;GAME.sfx&&GAME.sfx('jump');}return;}if(PLY.swing)return;PLY.jumpBuf=0.14;};
 function tryJump(){if(PLY.jumpBuf>0&&(PLY.onG||PLY.coyote>0||PLY.climbing)){PLY.vel.y=7.6;PLY.onG=false;PLY.climbing=false;PLY.coyote=0;PLY.jumpBuf=0;GAME.sfx&&GAME.sfx('jump');}}
-actions.KeyB=()=>{if(PLY.inside){toast('No bikes indoors.');return;}if(PLY.bike)return;const f=camFwd();bike.position.set(PLY.pos.x+f.z*1.4,groundAt(PLY.pos.x,PLY.pos.z,PLY.pos.y),PLY.pos.z-f.x*1.4);bike.rotation.y=PLY.yaw;PLY.bikeHead=PLY.yaw;bike.visible=true;toast('Bike delivered. Press E to ride.');};
+actions.KeyB=()=>{if(PLY.car)return;if(PLY.inside){toast('No bikes indoors.');return;}if(PLY.bike)return;const f=camFwd();bike.position.set(PLY.pos.x+f.z*1.4,groundAt(PLY.pos.x,PLY.pos.z,PLY.pos.y),PLY.pos.z-f.x*1.4);bike.rotation.y=PLY.yaw;PLY.bikeHead=PLY.yaw;bike.visible=true;toast('Bike delivered. Press E to ride.');};
 function swingAnchor(){const base=camFwd();const o=PLY.pos.clone().add(new THREE.Vector3(0,1.6,0));const q=new THREE.Vector3();let best=null,bs=1e9;
   for(const yo of[0,0.3,-0.3,0.6,-0.6,0.95,-0.95])for(const el of[0.55,0.8,1.05,0.35,1.3]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
     for(let r=3;r<95;r+=1){q.copy(o).addScaledVector(d,r);let hitB=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hitB=true;break;}}
       if(hitB){const score=r*(1+Math.abs(yo)*0.8)-(q.y-o.y)*0.3;if(q.y>o.y+4&&score<bs){bs=score;best=q.clone().addScaledVector(d,-0.6);}break;}}if(best&&yo===0)break;}
   return best;}
 const hook=new THREE.Mesh(new THREE.SphereGeometry(0.18,8,6),new THREE.MeshBasicMaterial({color:0xffcc00}));hook.visible=false;scene.add(hook);
-actions.KeyR=()=>{if(PLY.inside||PLY.bike)return;const a=swingAnchor();if(!a){toast('Nothing to attach to. Aim at a building.');GAME.sfx&&GAME.sfx('err');return;}
+actions.KeyR=()=>{if(PLY.car){GAME.radio&&GAME.radio();return;}if(PLY.inside||PLY.bike)return;const a=swingAnchor();if(!a){toast('Nothing to attach to. Aim at a building.');GAME.sfx&&GAME.sfx('err');return;}
   const L=PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)).distanceTo(a);PLY.swing={a,L:Math.max(4,L*0.95),t:0};PLY.onG=false;PLY.climbing=false;rope.visible=true;hook.visible=true;hook.position.copy(a);PLY.vel.y=Math.max(PLY.vel.y*0.5,6.5);PLY.pos.y+=0.1;GAME.sfx&&GAME.sfx('swing');};
 actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;hook.visible=false;const h=new THREE.Vector3(PLY.vel.x,0,PLY.vel.z);if(h.lengthSq()>1)PLY.vel.addScaledVector(h.normalize(),2.5);PLY.vel.y+=3.2;}};
-actions.KeyT=()=>{const f=camFwd();const m=new THREE.Mesh(ballG,ballM);m.castShadow=true;m.position.copy(PLY.pos).add(new THREE.Vector3(0,1.6,0)).addScaledVector(f,0.6);scene.add(m);
+actions.KeyT=()=>{if(PLY.car)return;const f=camFwd();const m=new THREE.Mesh(ballG,ballM);m.castShadow=true;m.position.copy(PLY.pos).add(new THREE.Vector3(0,1.6,0)).addScaledVector(f,0.6);scene.add(m);
   balls.push({m,v:f.multiplyScalar(17).add(new THREE.Vector3(0,6.5,0)).add(PLY.vel.clone().multiplyScalar(0.5)),life:8});if(balls.length>8){const b=balls.shift();scene.remove(b.m);}GAME.sfx&&GAME.sfx('throw');};
-actions.KeyG=()=>{if(PLY.bike){GAME.sfx&&GAME.sfx('ding');GAME.sfx&&setTimeout(()=>GAME.sfx('ding'),150);toast('*ring ring*');return;}PLY.emote=2.2;GAME.onEmote&&GAME.onEmote();GAME.sfx&&GAME.sfx('fight');};
+actions.KeyG=()=>{if(PLY.car){GAME.horn&&GAME.horn();return;}if(PLY.bike){GAME.sfx&&GAME.sfx('ding');GAME.sfx&&setTimeout(()=>GAME.sfx('ding'),150);toast('*ring ring*');return;}PLY.emote=2.2;GAME.onEmote&&GAME.onEmote();GAME.sfx&&GAME.sfx('fight');};
 actions.KeyV=()=>{PLY.fp=!PLY.fp;};
 actions.KeyH=()=>{S.keys=!S.keys;$('keys').style.display=S.keys?'':'none';};
 function useBike(){if(PLY.bike){PLY.bike=false;PLY.pos.x+=Math.cos(PLY.bikeHead)*0.9;PLY.pos.z-=Math.sin(PLY.bikeHead)*0.9;return true;}
@@ -590,7 +590,8 @@ function updatePlayer(dt,t){
   const mag=Math.min(1,Math.hypot(f,s));let run=keys.has('ShiftLeft')||keys.has('ShiftRight');PLY.stam=PLY.stam??1;if(run&&mag>0.1&&!PLY.bike){PLY.stam=Math.max(0,PLY.stam-dt*0.11);if(PLY.stam<=0.01){run=false;PLY.winded=1.5;}}else PLY.stam=Math.min(1,PLY.stam+dt*0.18);if(PLY.winded>0){PLY.winded-=dt;run=false;}
   const buzz=S.buzz;const tired=S.energy<5||S.hunger<3;
   const P=PLY;
-  if(P.bike){const v=P.bikeSpd;const sprint=run&&P.stam>0.05;if(sprint&&f>0)P.stam=Math.max(0,P.stam-dt*0.08);
+  if(P.car&&GAME.driveUpdate){GAME.driveUpdate(dt,t,f,s,run);}
+  else if(P.bike){const v=P.bikeSpd;const sprint=run&&P.stam>0.05;if(sprint&&f>0)P.stam=Math.max(0,P.stam-dt*0.08);
     let acc=0;if(f>0)acc=f*(sprint?4.2:3.0)*(1-Math.max(0,v)/(sprint?12.5:9));else if(f<0)acc=v>0.4?-7.5*(-f):-1.2;acc-=Math.sign(v)*(0.22+0.012*v*v);if(f===0&&Math.abs(v)<0.25){P.bikeSpd=0;acc=0;}
     P.bikeSpd=clamp(v+acc*dt,-1.6,13);
     const maxSt=0.6/(1+Math.abs(P.bikeSpd)*0.16);const tgtSt=-s*maxSt+(buzz>2?Math.sin(t*1.3)*0.05*Math.min(buzz,6):0);P.steer=lerp(P.steer||0,tgtSt,Math.min(1,dt*6));
@@ -618,6 +619,7 @@ function updatePlayer(dt,t){
     if(sw.a.y<hand.y-0.5&&L<6){actions.up_KeyR();}
     const ra=rope.geometry.attributes.position;ra.setXYZ(0,sw.a.x,sw.a.y,sw.a.z);ra.setXYZ(1,hand.x,hand.y+0.15,hand.z);ra.needsUpdate=true;}
   if(P.inside&&GAME.roomCollide)GAME.roomCollide(P.pos);
+  else if(P.car){GAME.carCollide&&GAME.carCollide();}
   else{const hit=collide(P.pos,P.bike?0.5:0.35);
     if(hit&&!P.bike&&mag>0.3){const into=-(tmp.x*hit.nx+tmp.z*hit.nz);if(into>0.4){P.climb+=dt;if(P.climb>0.22)P.climbing=true;}else P.climb=0;
       if(P.climbing&&P.pos.y>=hit.h-0.05){P.pos.y=hit.h+0.02;P.pos.x-=hit.nx*0.7;P.pos.z-=hit.nz*0.7;P.climbing=false;P.vel.y=0;}}
@@ -634,7 +636,7 @@ function updatePlayer(dt,t){
   else if(!P.onG){pc.lArm.rotation.x=pc.rArm.rotation.x=P.swing?-2.9:-0.6;pc.lLeg.rotation.x=0.4;pc.rLeg.rotation.x=-0.3;}
   else animChar(pc,P.ph,Math.min(1,hs/4),dt);
   if(P.emote>0){P.emote-=dt;pc.rArm.rotation.x=-2.9;pc.rArm.rotation.z=0.15;}else pc.rArm.rotation.z=0;
-  pc.g.visible=!P.fp;P.squash=Math.max(0,(P.squash||0)-dt*1.2);pc.g.scale.set(1+P.squash*0.5,1-P.squash,1+P.squash*0.5);
+  pc.g.visible=!P.fp&&!P.car;P.squash=Math.max(0,(P.squash||0)-dt*1.2);pc.g.scale.set(1+P.squash*0.5,1-P.squash,1+P.squash*0.5);
   // energy cost
   return{hs,run,mag};}
 function lerp_ang(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t;}
@@ -647,7 +649,7 @@ const camPos=new THREE.Vector3();let camInit=false;
 function updateCamera(dt,t){const P=PLY;const tgt=P.pos.clone().add(new THREE.Vector3(0,P.bike?1.7:1.55,0));
   const b=S.buzz;const sway=b>1?Math.min(b,7):0;
   if(P.fp){camera.position.copy(P.pos).add(new THREE.Vector3(0,1.72,0));const look=new THREE.Vector3(-Math.sin(cy)*Math.cos(cp-0.32),Math.sin(-(cp-0.32)),-Math.cos(cy)*Math.cos(cp-0.32));camera.lookAt(camera.position.clone().add(look));}
-  else{let d=P.inside?Math.min(cd,3.4):cd+(P.swing?4:0)+(P.bike?1:0);const pc_=P.inside?Math.min(cp,0.22):cp;if(P.inside){tgt.x+=-Math.sin(cy)*1.2;tgt.z+=-Math.cos(cy)*1.2;tgt.y=1.45;}const want=new THREE.Vector3(Math.sin(cy)*Math.cos(pc_)*d,Math.sin(pc_)*d,Math.cos(cy)*Math.cos(pc_)*d).add(tgt);
+  else{let d=P.inside?Math.min(cd,3.4):cd+(P.swing?4:0)+(P.bike?1:0)+(P.car?5:0);const pc_=P.inside?Math.min(cp,0.22):cp;if(P.inside){tgt.x+=-Math.sin(cy)*1.2;tgt.z+=-Math.cos(cy)*1.2;tgt.y=1.45;}const want=new THREE.Vector3(Math.sin(cy)*Math.cos(pc_)*d,Math.sin(pc_)*d,Math.cos(cy)*Math.cos(pc_)*d).add(tgt);
     if(P.inside&&GAME.roomClampCam)GAME.roomClampCam(want);else{const dir=want.clone().sub(tgt);const len=dir.length();dir.multiplyScalar(1/len);let ok=len;const q=new THREE.Vector3();for(let s=0.6;s<len;s+=0.4){q.copy(tgt).addScaledVector(dir,s);let blocked=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){blocked=true;break;}}if(blocked){ok=Math.max(0.8,s-0.4);break;}}if(ok<len)want.copy(tgt).addScaledVector(dir,ok);}if(want.y<0.4)want.y=0.4;
     if(!camInit){camPos.copy(want);camInit=true;}const closer=camPos.distanceTo(tgt)>want.distanceTo(tgt)+0.3;camPos.lerp(want,closer?1:Math.min(1,10*dt));camera.position.copy(camPos);camera.lookAt(tgt);}
   if(sway){camera.rotation.z+=Math.sin(t*0.9)*0.012*sway;camera.position.y+=Math.sin(t*1.3)*0.04*sway;}}
@@ -1312,15 +1314,15 @@ const mkC=(g,m)=>{const im=new THREE.InstancedMesh(g,m,CARN);im.castShadow=true;
 const cBody=mkC(cbG,L(0xffffff)),cCab=mkC(ccG,L(0x2a3440)),cWh=mkC(cwG,L(0x151515)),cHl=mkC(hlG,new THREE.MeshBasicMaterial({color:0xfff6d0}));
 const CC=[0xf2f2f2,0x1d1d1f,0x9ea3a8,0x2b4a7a,0x990000,0x5a5f66,0xd9d2c0,0x2f5d3a,0xffcc00];
 const cars=[];for(let i=0;i<CARN;i++){const rd=carRoads[i%carRoads.length];cars.push({rd,s:Math.random()*rd.L,d:i%2?1:-1,v:0,vmax:9+Math.random()*6,x:0,z:0,yaw:0});cBody.setColorAt(i,new THREE.Color(CC[i%CC.length]));}
-const cd=new THREE.Object3D();
+const cd=new THREE.Object3D();G.trafficCars=cars;
 G.hooks.push((dt,t)=>{const inside=!!P.inside;const night=G.hour()<6.5||G.hour()>17.5;cHl.material.color.setHex(night?0xfff6d0:0xb8b8b0);
   for(let i=0;i<CARN;i++){const c=cars[i];const rd=c.rd;
-    let blocked=false;const ahead=c.s+c.d*7;if(!inside){const pp=carPos(rd,clamp(ahead,0,rd.L),c.d);if(Math.hypot(pp[0]-P.pos.x,pp[1]-P.pos.z)<3.4&&P.pos.y<2)blocked=true;}
+    let blocked=false;const ahead=c.s+c.d*7;if(!inside){const pp=carPos(rd,clamp(ahead,0,rd.L),c.d);if(Math.hypot(pp[0]-P.pos.x,pp[1]-P.pos.z)<(P.car?5:3.4)&&P.pos.y<2)blocked=true;}
     for(let j=0;j<CARN&&!blocked;j++){if(j===i)continue;const o=cars[j];if(o.rd===rd&&o.d===c.d){const gap=(o.s-c.s)*c.d;if(gap>0&&gap<8)blocked=true;}}
     c.v=lerp(c.v,blocked?0:c.vmax,Math.min(1,dt*(blocked?4:0.8)));c.s+=c.d*c.v*dt;
     if(c.s>rd.L||c.s<0){const nr=carRoads[Math.floor(Math.random()*carRoads.length)];c.rd=nr;c.d=Math.random()<0.5?1:-1;c.s=c.d>0?0:nr.L;c.v=c.vmax*0.5;}
     const p=carPos(c.rd,c.s,c.d);c.x=p[0];c.z=p[1];c.yaw=p[2];
-    if(!inside&&Math.hypot(c.x-P.pos.x,c.z-P.pos.z)<1.9&&P.pos.y<1.5&&c.v>3){const nx=P.pos.x-c.x,nz=P.pos.z-c.z,nl=Math.hypot(nx,nz)||1;P.vel.x=nx/nl*9;P.vel.z=nz/nl*9;P.vel.y=6;P.onG=false;c.v=0;if(!c.honk||t-c.honk>3){c.honk=t;toast(pick(['HONK. Look both ways, Trojan.','A driver yells something about "USC kids."','You bounce off a Prius. Somehow fine.']));G.sfx('err');}}
+    if(!inside&&!P.car&&Math.hypot(c.x-P.pos.x,c.z-P.pos.z)<1.9&&P.pos.y<1.5&&c.v>3){const nx=P.pos.x-c.x,nz=P.pos.z-c.z,nl=Math.hypot(nx,nz)||1;P.vel.x=nx/nl*9;P.vel.z=nz/nl*9;P.vel.y=6;P.onG=false;c.v=0;if(!c.honk||t-c.honk>3){c.honk=t;toast(pick(['HONK. Look both ways, Trojan.','A driver yells something about "USC kids."','You bounce off a Prius. Somehow fine.']));G.sfx('err');}}
     cd.position.set(c.x,0,c.z);cd.rotation.set(0,c.yaw,0);cd.updateMatrix();cBody.setMatrixAt(i,cd.matrix);cCab.setMatrixAt(i,cd.matrix);cWh.setMatrixAt(i,cd.matrix);cHl.setMatrixAt(i,cd.matrix);}
   cBody.instanceMatrix.needsUpdate=cCab.instanceMatrix.needsUpdate=cWh.instanceMatrix.needsUpdate=cHl.instanceMatrix.needsUpdate=true;});
 function carPos(rd,s,d){const c=rd.cum;let k=1;while(k<c.length-1&&c[k]<s)k++;const a=rd.p[k-1],b=rd.p[k];const f=(s-c[k-1])/((c[k]-c[k-1])||1);const dx=b[0]-a[0],dz=b[1]-a[1],Ln=Math.hypot(dx,dz)||1;const off=Math.min(rd.w/4,3.2)*d;
@@ -2077,6 +2079,237 @@ G.appHandlers={gram:()=>dmApp(),glow:()=>looksApp(),dating:()=>{const rows=Objec
   $('dlgB').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{G.closeDlg();G.setWaypoint(PL[b.dataset.go]);});}};
 // home: skincare + shower shortcut
 const prevAct=G.placeAct;G.placeAct=p=>{if(p.id==='home'&&!S.stinky&&R.kit&&R.skinDay!==day()){prevAct(p);const box=$('dlgB').querySelector('.opts');if(box){const b=document.createElement('button');b.className='btn';b.innerHTML='<span>Skincare routine (10 min)</span>';b.onclick=()=>{R.skinDay=day();R.skin=Math.min(10,R.skin+2);G.advance(10);G.closeDlg();toast('Skincare done. Glowing.');};box.insertBefore(b,box.firstChild);}return;}prevAct(p);};
+}
+
+{
+'use strict';
+/* ALEX GARCIA: lives at Palms. Always in a rush. Never answers texts. Wants to know how his jeans look.
+   Like him enough and he starts asking you for real fashion advice. */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const day=()=>Math.floor(S.gt/1440);
+const AX=S.alex=Object.assign({aff:0,texts:[],asked:-1,advice:0,outfit:null,lastJeansDay:-1,lastJeansAnswer:null},S.alex||{});
+const JEANS=[['light-wash straight leg','#7da2c9'],['dark raw denim','#1f2d4d'],['black skinny jeans','#1c1c1e'],['baggy carpenter jeans','#5b7da6'],['bootcut (bold)','#4a6a96'],['ripped mom jeans','#8fb1d6']];
+const TOPS=['#f2f2f2','#990000','#1d1d1f','#9b9b9b','#ffcc00','#6b8e5a'];
+const todayJeans=()=>AX.outfit&&AX.outfit.day===day()?JEANS[AX.outfit.j]:JEANS[(day()*7)%JEANS.length];
+const RUSH=["Can't talk, can't talk, I'm late, I'm so late—","Walk with me, I've got like ninety seconds.","Hey! Bye! Wait—","I'm double-booked. Triple-booked. Don't ask.","Running to a thing. Then another thing. Then I'm late for a third thing."];
+let alexIn=null,alexOut=null;
+function build(o){const c=G.makeChar(Object.assign({skin:2,hair:0,hs:0,build:1,hat:0},o));return c;}
+function dress(c){const j=todayJeans();c.lLeg.children[0].material.color.set(j[1]);c.rLeg.children[0].material.color.set(j[1]);const top=AX.outfit&&AX.outfit.day===day()?TOPS[AX.outfit.t]:TOPS[day()%TOPS.length];c.torso.material.color.set(top);}
+G.readyQ.push(()=>{
+  // indoor Alex in Palms (evenings, nights, early mornings)
+  const r=G.rooms.palms;alexIn=r.npc({skin:2,hair:0,hs:0,shirtC:'#f2f2f2',pantsC:'#7da2c9',hat:0,build:1},2.5,0.5,Math.PI,'stand');
+  const nm=W.label('Alex Garcia',0,2.6,0,{max:30,k:0.75,fg:'#7dc9ff'});scene.remove(nm);alexIn.g.add(nm);nm.position.set(0,2.5,0);W.labels[W.labels.length-1].room='palms';
+  G.hotspots.push({room:'palms',r:2,pos:()=>alexIn.g.visible?[r.ox+alexIn.g.position.x,alexIn.g.position.z]:[1e6,1e6],label:()=>'Talk to Alex Garcia',fn:()=>talk('in')});
+  // outdoor Alex: speed-walking between Palms and campus during the day
+  alexOut=build({shirtC:'#f2f2f2',pantsC:'#7da2c9'});scene.add(alexOut.g);const nm2=W.label('Alex Garcia',0,2.6,0,{max:60,k:0.75,fg:'#7dc9ff'});scene.remove(nm2);alexOut.g.add(nm2);nm2.position.set(0,2.5,0);
+  const route=[[PL.palms.x+1,PL.palms.z-6],[PL.palms.x+40,PL.palms.z+20],[PL.row.x-60,PL.row.z+40],[PL.tcc.x+10,PL.tcc.z-20],[PL.jff.x,PL.jff.z-30]].map(q=>q);let wi=0,dirn=1,pause=0,last=-1;
+  G.hotspots.push({r:2.8,pos:()=>alexOut.g.visible?[alexOut.g.position.x,alexOut.g.position.z]:[1e6,1e6],label:()=>'Catch Alex Garcia',fn:()=>talk('out')});
+  G.hooks.push((dt,t)=>{const h=G.hour();const out=h>=8&&h<19;alexOut.g.visible=out&&!P.inside;alexIn.g.visible=!out;if(day()!==last){last=day();dress(alexOut);dress(alexIn.c);}
+    alexIn.c.lArm.rotation.x=-0.9+Math.sin(t*1.5)*0.1;alexIn.c.head.rotation.x=0.35;// staring at his phone
+    if(!alexOut.g.visible)return;const a=alexOut.g;const d=Math.hypot(P.pos.x-a.position.x,P.pos.z-a.position.z);
+    if(d<2.6){a.rotation.y=Math.atan2(P.pos.x-a.position.x,P.pos.z-a.position.z);G.animChar(alexOut,t*10,0.15);return;}
+    if(pause>0){pause-=dt;return;}const w=route[wi];const dx=w[0]-a.position.x,dz=w[1]-a.position.z,L=Math.hypot(dx,dz);
+    if(L>300){a.position.set(route[0][0],0,route[0][1]);wi=1;return;}
+    if(L<1){wi+=dirn;if(wi>=route.length||wi<0){dirn*=-1;wi+=dirn*2;pause=2;}return;}
+    const sp=3.4;a.position.x+=dx/L*sp*dt;a.position.z+=dz/L*sp*dt;a.rotation.y=Math.atan2(dx,dz);G.animChar(alexOut,t*11,0.9);alexOut.rArm.rotation.x=-1.4;});
+  alexOut.g.position.set(route[0][0],0,route[0][1]);
+});
+function heart(){return AX.aff>=12?'best friend energy':AX.aff>=6?'likes you':AX.aff>=2?'friendly':'acquaintance';}
+function talk(where){const j=todayJeans();const rush=where==='out'?pick(RUSH):pick(["Oh hey. One sec. Sorry. Okay. Hi.","*doesn't look up from phone* Yo.","Hey, did the door stick for you too? Kick it."]);
+  if(S.stinky){dlg('Alex Garcia','in a rush',`<div class="who"><div class="av">AG</div><q>Bro I would stop but I physically cannot be near you right now. Shower. Love you. Bye.</q></div>`,[{t:'Fair',alt:true}]);return;}
+  if(AX.aff>=6&&AX.asked!==day()){AX.asked=day();advice();return;}
+  dlg('Alex Garcia','Palms · '+heart(),`<div class="who"><div class="av">AG</div><q>${esc(rush)} Real quick: how do these jeans look? They're the ${esc(j[0])}.</q></div>`,[
+    {t:'"They fit great. You\'re good."',fn:()=>answer('hype',j)},
+    {t:'"Honestly? A little too tight."',fn:()=>answer('honest',j)},
+    {t:'"Weren\'t those the same ones from yesterday?"',fn:()=>answer('same',j)},
+    {t:'"Bold choice."',fn:()=>answer('bold',j)},
+    {t:'"Why don\'t you ever answer my texts?"',fn:()=>{dlg('Alex Garcia','',`<div class="who"><div class="av">AG</div><q>${esc(pick(["I saw them! I was going to answer. Then I was in a rush. I'm always in a rush. You know this.","My phone's at 3%. It's always at 3%. It's a lifestyle.","I reply in my head. Does that count? It counts.","I left you on read as a form of respect. Trust."]))}</q></div>`,[{t:'"Sure, Alex."',alt:true}]);}}]);}
+function answer(k,j){const same=AX.lastJeansAnswer&&AX.lastJeansDay===day()-1&&todayJeans()[0]===JEANS[(Math.max(0,day()-1)*7)%JEANS.length][0];let line,d;
+  if(k==='hype'){line=pick(["That's what I needed to hear. Okay. Okay! I'm late. Bye.","Thank you. Somebody gets it.","You're right. I look incredible. I have to go."]);d=1;}
+  else if(k==='honest'){if(AX.aff>=3){line="…You're right. You're always right. I'll size up. Thank you for being real with me.";d=2;}else{line="Wow. Okay. Didn't ask. (I did ask.) I'm late anyway.";d=-1;}}
+  else if(k==='same'){line=same?"…They're my lucky jeans. Don't tell anyone.":"They're DIFFERENT jeans. Same vibe. Different jeans. Please notice the difference.";d=same?1:0;}
+  else{line=pick(["Bold is the point. Bold is the brand.","'Bold' is what people say when they mean bad. I'm hearing you."]);d=0;}
+  AX.aff+=d;AX.lastJeansDay=day();AX.lastJeansAnswer=k;G.addSpirit(0.5);
+  dlg('Alex Garcia','Palms · '+heart(),`<div class="who"><div class="av">AG</div><q>${esc(line)}</q></div>`,[{t:'Watch him speed-walk away',alt:true}]);}
+const OCC=[['Rock\'s tonight','Something for a bar that\'s loud and sticky'],['A date at Dulce','Coffee date, first impression'],['Game day at the Coliseum','Six hours outside, school colors mandatory'],['A recruiting coffee chat','Business casual, but not a costume'],['A party on the Row','Sigma Chi, 10pm, it\'ll be hot inside']];
+const FITS={0:[['Black tee, dark raw denim, clean white sneakers',3,{j:1,t:2}],['Cardinal tee, baggy carpenter jeans',2,{j:3,t:1}],['Full denim on denim',-1,{j:4,t:3}]],1:[['White tee, light-wash straight leg, a jacket',3,{j:0,t:0}],['Black skinny jeans, black tee, black everything',1,{j:2,t:2}],['Ripped jeans and a gym tank',-1,{j:5,t:3}]],
+  2:[['Cardinal tee, light-wash, gold cap',3,{j:0,t:1}],['Gold tee, black jeans',2,{j:2,t:4}],['Anything blue. (It\'s USC.)',-2,{j:4,t:5}]],3:[['Grey sweater, dark denim, loafers',3,{j:1,t:3}],['White tee, light-wash, sneakers',1,{j:0,t:0}],['A full suit to a coffee chat',-1,{j:2,t:2}]],4:[['Black tee, dark denim, nothing you\'d cry about ruining',3,{j:1,t:2}],['White tee, light-wash',1,{j:0,t:0}],['A wool sweater',-2,{j:4,t:3}]]};
+function advice(){const o=Math.floor(Math.random()*OCC.length);const oc=OCC[o];
+  dlg('Alex Garcia','Asking for fashion advice',`<div class="who"><div class="av">AG</div><q>Okay, you have taste. I need help. ${esc(oc[0])}. ${esc(oc[1])}. What do I wear? Quick, I'm late.</q></div>`,FITS[o].map(f=>({t:f[0],fn:()=>{AX.aff+=f[1]>=2?2:f[1]>=0?1:-1;AX.advice++;AX.outfit=Object.assign({day:day()},f[2]);if(alexOut)dress(alexOut);if(alexIn)dress(alexIn.c);G.addSpirit(f[1]>0?2:0);
+    toast(f[1]>=3?'Alex looks genuinely great. He tells everyone it was his idea.':f[1]>=1?'Alex: "Solid. Not iconic. Solid."':'Alex wore it. Alex regrets it. Alex blames you, lovingly.');
+    if(f[1]>=3)setTimeout(()=>G.text&&G.text('Housemate (Palms)','did u dress alex today?? he looks like a person'),15000);}})));}
+/* texting Alex: he never responds */
+function textApp(){const th=AX.texts.slice(-10);const now=S.gt;
+  const html=`<div style="max-height:300px;overflow:auto">${th.map(m=>`<div style="display:flex;justify-content:flex-end;margin:4px 0"><span style="max-width:78%;padding:7px 11px;border-radius:14px;background:#990000;border:1px solid #ffcc00">${esc(m.t)}</span></div><div style="text-align:right;font-size:11px;opacity:.7">${now-m.at>3?'Read '+esc(G.fmtTime(m.at+2)):'Delivered'}</div>`).join('')||'<p class="note">You have never received a text from Alex. Nobody has.</p>'}</div><p class="note">Alex Garcia · last active: always · replies: never</p>`;
+  const send=t=>{AX.texts.push({t,at:S.gt});if(AX.texts.length>30)AX.texts.shift();if(AX.texts.length%6===0)setTimeout(()=>toast('Alex has read your messages. Alex is typing… Alex has stopped typing.'),3000);textApp();return'keep';};
+  dlg('Alex Garcia','Messages',html,[{t:'"yo where are you"',fn:()=>send('yo where are you')},{t:'"how do the jeans look today"',fn:()=>send('how do the jeans look today')},{t:'"are you coming to rock\'s"',fn:()=>send('are you coming to rock\'s')},{t:'"ALEX"',fn:()=>send('ALEX')},{t:'Back',alt:true,fn:()=>{G.phone();return'keep';}}]);}
+G.extraApps=(G.extraApps||[]).concat([['alex','Alex Garcia']]);G.appHandlers=Object.assign(G.appHandlers||{},{alex:textApp});
+}
+
+{
+'use strict';
+/* DRIVING: your own car (parked at Palms). Arcade car physics with grip, handbrake drifts, collisions,
+   traffic, tickets, repairs, horn, radio, headlights. No driving after drinking. */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp,lerp,pip}=W;
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const C=S.car=Object.assign({x:null,z:null,head:0,color:'#990000',tickets:0},S.car||{});
+const car=new THREE.Group();const body=new THREE.Group();car.add(body);const wheels=[];const fronts=[];
+{const L=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o||{}));const paint=L(C.color);car.userData.paint=paint;
+  const b=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;body.add(o);return o;};
+  b(1.9,0.62,4.4,paint,0,0.66,0);b(1.66,0.58,2.2,L(0x22303d),0,1.25,-0.25);b(1.7,0.08,2.3,paint,0,1.56,-0.25);
+  b(1.95,0.22,0.12,L(0x111111),0,0.48,2.22);b(1.95,0.22,0.12,L(0x111111),0,0.48,-2.22);
+  const hl=L(0xfff6d0,{emissive:0xfff2c0,emissiveIntensity:0});car.userData.hl=hl;b(0.42,0.16,0.06,hl,-0.62,0.78,2.21);b(0.42,0.16,0.06,hl,0.62,0.78,2.21);
+  const tl=L(0x7a0000,{emissive:0xff0000,emissiveIntensity:0.15});car.userData.tl=tl;b(0.4,0.14,0.06,tl,-0.66,0.8,-2.21);b(0.4,0.14,0.06,tl,0.66,0.8,-2.21);
+  const tg=new THREE.CylinderGeometry(0.36,0.36,0.26,14);tg.rotateZ(Math.PI/2);const tm=L(0x161616),rim=L(0xcfcfcf);
+  [[-0.92,1.38],[0.92,1.38],[-0.92,-1.38],[0.92,-1.38]].forEach(([x,z],i)=>{const piv=new THREE.Group();piv.position.set(x,0.36,z);const w=new THREE.Group();w.add(new THREE.Mesh(tg,tm));const r=new THREE.Mesh(new THREE.BoxGeometry(0.27,0.5,0.08),rim);w.add(r);w.children.forEach(c=>c.castShadow=true);piv.add(w);car.add(piv);wheels.push(w);if(i<2)fronts.push(piv);});
+  const lamp=new THREE.SpotLight(0xfff2d0,0,45,0.5,0.5,1.2);lamp.position.set(0,0.9,2.3);lamp.target.position.set(0,0,12);car.add(lamp);car.add(lamp.target);car.userData.lamp=lamp;}
+scene.add(car);
+G.readyQ.push(()=>{if(C.x==null){const p=PL.palms;C.x=p.x+5;C.z=p.z-14;C.head=Math.PI/2;}car.position.set(C.x,0,C.z);car.rotation.y=C.head;});
+const D={spd:0,steer:0,head:0,slip:0,crashT:0,radio:false};
+function enter(){if(S.buzz>=1.5){dlg('Your car','Not tonight',`<p>You've been drinking. Your keys stay in your pocket.</p><p class="note">Campus Cruiser is free, or walk it off.</p>`,[{t:'Call a Campus Cruiser',fn:()=>G.cruiser&&G.cruiser('')},{t:'Walk',alt:true}]);return;}
+  if(S.stinky){toast('You sit down. You regret it. The car will never be the same. (You can still drive.)');}
+  P.car=true;P.bike=false;P.swing=null;D.spd=0;D.head=car.rotation.y;P.pos.set(car.position.x,0,car.position.z);P.vel.set(0,0,0);G.sfx('click');toast('Engine on. W gas, S brake/reverse, Space handbrake, G horn, R radio, E to get out.');}
+function exitCar(){P.car=false;D.spd=0;C.x=car.position.x;C.z=car.position.z;C.head=car.rotation.y;const sx=Math.cos(car.rotation.y)*1.8,sz=-Math.sin(car.rotation.y)*1.8;P.pos.set(car.position.x+sx,0,car.position.z+sz);G.collide(P.pos,0.35);if(D.radio)G.radio();G.save();}
+G.hotspots.push({r:3,pos:()=>[car.position.x,car.position.z],label:()=>P.car?'Get out of the car':'Get in your car',fn:()=>P.car?exitCar():enter()});
+G.horn=()=>{G.sfx('err');toast(pick(['HONK.','*honk honk*','The fruit cart guy honks back.']));const tc=G.trafficCars||[];};
+G.radio=()=>{D.radio=!D.radio;if(D.radio){D.prevMus=S.mus;S.mus=true;toast('Radio: 88.FM "Trojan Drive Time"');}else{S.mus=D.prevMus;toast('Radio off');}};
+// on-road check
+function onRoad(x,z){const R=W.roadPolys;for(const r of R){if(r.t!=='r')continue;const p=r.p;for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz||1e-9;const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L2,0,1);if((x-a[0]-dx*t)**2+(z-a[1]-dz*t)**2<(r.w/2+1)**2)return true;}}return false;}
+let roadT=0,road=true,speedT=0,footT=0;
+G.driveUpdate=(dt,t,f,s,run)=>{const hb=G.keys.has('Space');const v=D.spd;roadT-=dt;if(roadT<=0){roadT=0.3;road=onRoad(P.pos.x,P.pos.z);}
+  let acc=0;if(f>0)acc=f*(v<0?12:7.2*(1-Math.max(0,v)/(road?24:12)));else if(f<0)acc=v>0.5?-11*(-f):-4.5;acc-=Math.sign(v)*(0.4+0.0045*v*v+(road?0:1.6));if(hb)acc-=Math.sign(v)*4;
+  if(f===0&&Math.abs(v)<0.3){D.spd=0;acc=0;}D.spd=clamp(v+acc*dt,-6,26);
+  const maxSt=0.58/(1+Math.abs(D.spd)*0.07);D.steer=lerp(D.steer,-s*maxSt,Math.min(1,dt*5));
+  let yr=D.spd*Math.tan(D.steer)/2.7;const wet=G.wx&&G.wx.rain>0.05;const mu=(wet?0.55:0.95)*9.8*(hb?0.45:1)*(road?1:0.7);const lat=Math.abs(D.spd*yr);
+  if(lat>mu){D.slip=Math.min(1,D.slip+dt*3);yr=yr*(hb?1.15:mu/lat);}else D.slip=Math.max(0,D.slip-dt*2);
+  D.head+=yr*dt;const hx=Math.sin(D.head)*D.spd,hz=Math.cos(D.head)*D.spd;const k=D.slip*0.85;P.vel.x=lerp(hx,P.vel.x,k);P.vel.z=lerp(hz,P.vel.z,k);P.vel.y=0;P.yaw=D.head;
+  if(Math.abs(D.spd)>3&&!G.isDragging)G.cam.cy=lerpAng(G.cam.cy,D.head+Math.PI,Math.min(1,dt*2.2));
+  car.position.set(P.pos.x,0,P.pos.z);car.rotation.y=D.head;body.rotation.z=clamp(-D.steer*D.spd*0.012,-0.06,0.06)+D.slip*Math.sign(D.steer)*0.03;body.rotation.x=clamp(-acc*0.004,-0.04,0.04);
+  for(const w of wheels)w.rotation.x+=D.spd*dt/0.36;for(const fp of fronts)fp.rotation.y=D.steer;
+  const night=G.hour()<6.6||G.hour()>17.2;car.userData.hl.emissiveIntensity=night?1:0;car.userData.lamp.intensity=night?2.2:0;car.userData.tl.emissiveIntensity=acc<-2?1:0.15;
+  // tickets: speeding on campus streets, driving on walkways
+  const mph=Math.abs(D.spd)*2.237;$('mdist')&&0;speedo(mph,road);
+  if(mph>45){speedT+=dt;if(speedT>4){speedT=-20;ticket(mph>60?250:150,'Speeding ('+Math.round(mph)+' mph in a 30). LAPD was parked on Figueroa.');}}else speedT=Math.max(0,speedT-dt);
+  if(!road&&Math.abs(D.spd)>2){footT+=dt;if(footT>6){footT=-25;ticket(75,'Driving on a campus walkway. DPS has entered the chat.');}}else footT=Math.max(0,footT-dt*0.5);
+  if(D.crashT>0)D.crashT-=dt;};
+function ticket(n,why){C.tickets++;S.money-=n;G.logTx&&G.logTx(-n,'Citation');G.sfx('err');toast('🚨 $'+n+' ticket. '+why,'big');}
+const lerpAng=(a,b,t)=>{const d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t;};
+G.carCollide=()=>{const hit=G.collide(P.pos,1.35);if(hit){const sp=Math.abs(D.spd);if(sp>12&&D.crashT<=0){D.crashT=3;const cost=Math.round(sp*12);S.money-=cost;G.logTx&&G.logTx(-cost,'Body shop');toast('CRUNCH. $'+cost+' of bumper damage.','big');G.sfx('err');}else if(sp>4){toast(pick(['Scraped it.','Curb check.','That\'s going to leave a mark.']));}D.spd*=-0.25;D.slip=0;}
+  const tc=G.trafficCars||[];for(const c of tc){const dx=P.pos.x-c.x,dz=P.pos.z-c.z,d=Math.hypot(dx,dz);if(d<2.6&&d>0.01){P.pos.x+=dx/d*(2.6-d);P.pos.z+=dz/d*(2.6-d);if(Math.abs(D.spd)>6&&D.crashT<=0){D.crashT=3;S.money-=180;G.logTx&&G.logTx(-180,'Fender bender');toast('You rear-ended a Prius. $180, exchanged insurance, very awkward.','big');}D.spd*=0.3;c.v=0;}}
+  const npcs=G.npcs||[];const vis=G.npcVisN||0;for(let i=0;i<vis;i++){const n=npcs[i];if(Math.hypot(n.x-P.pos.x,n.z-P.pos.z)<2.4&&Math.abs(D.spd)>3){D.spd*=0.2;if(!n.dodged){n.dodged=1;setTimeout(()=>n.dodged=0,4000);toast(pick(['A student dives out of the way. "WATCH IT!"','Someone slaps your hood. Fair.','You brake hard. A tour group stares.']));}}}};
+// speedometer
+const sp=document.createElement('div');sp.style.cssText='position:fixed;right:14px;bottom:120px;z-index:6;background:rgba(20,8,8,.88);border:2px solid #ffcc00;border-radius:10px;padding:6px 12px;font:700 30px Oswald;color:#fff;display:none;text-align:center;min-width:110px';document.body.appendChild(sp);
+function speedo(mph,road){sp.style.display='';sp.innerHTML=Math.round(mph)+'<span style="font:600 12px Inter;color:#ffcc00;display:block">MPH'+(road?'':' · OFF-ROAD')+(D.radio?' · RADIO':'')+'</span>';}
+G.hooks.push(()=>{if(!P.car)sp.style.display='none';if(P.inside&&P.car)exitCar();});
+// phone app: find / valet the car
+G.extraApps=(G.extraApps||[]).concat([['car','My car']]);
+G.appHandlers=Object.assign(G.appHandlers||{},{car:()=>{const d=Math.round(Math.hypot(car.position.x-P.pos.x,car.position.z-P.pos.z));
+  dlg('My car','Parked '+d+' m away · '+C.tickets+' tickets lifetime',`<p>Your car is waiting where you left it.</p><p class="note">No driving after drinking. Tickets for speeding (over 45 mph) and driving on walkways.</p>`,[{t:'Set a waypoint to it',fn:()=>G.setWaypoint&&G.setWaypoint({x:car.position.x,z:car.position.z,n:'Your car'})},{t:'Valet: bring it to me',pr:'$15',dis:!!P.inside,fn:()=>{if(!G.pay(15,'Valet'))return;G.advance(10);const f=new THREE.Vector3(-Math.sin(G.cam.cy),0,-Math.cos(G.cam.cy));car.position.set(P.pos.x+f.z*3,0,P.pos.z-f.x*3);car.rotation.y=P.yaw;C.x=car.position.x;C.z=car.position.z;C.head=car.rotation.y;toast('Your car pulls up. The valet looks nervous about the parking job.');}},{t:'Paint it gold',pr:'$120',fn:()=>{if(!G.pay(120,'Paint job'))return;C.color='#ffcc00';car.userData.paint.color.set(C.color);toast('Gold. Like a true Trojan.');}},{t:'Paint it cardinal',pr:'$120',fn:()=>{if(!G.pay(120,'Paint job'))return;C.color='#990000';car.userData.paint.color.set(C.color);}},{t:'Back',alt:true,fn:()=>{G.phone();return'keep';}}]);}});
+}
+
+{
+'use strict';
+/* Cigarettes (21+, USC is a smoke-free campus) and THE FOUNDER (tall, broad, briefcase, sunglasses, swim trunks). */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp,pip}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const SM=S.smoke=Object.assign({packs:0,cigs:0,nic:0,last:0,smell:0,total:0,warned:0},S.smoke||{});
+
+/* ---------- corner store (cigarettes, snacks, energy drinks) ---------- */
+function freeSpot(x,z){for(let k=0;k<40;k++){const a=k*2.4,d=2+k*0.4;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!W.nearBld(px,pz).some(j=>pip(px,pz,W.bld[j].p)))return[px,pz];}return[x+2,z+2];}
+G.readyQ.push(()=>{const sp=freeSpot(PL.row.x-30,PL.row.z+12);const k=new THREE.Group();k.position.set(sp[0],0,sp[1]);
+  const L=c=>new THREE.MeshLambertMaterial({color:c});const bx=new THREE.Mesh(new THREE.BoxGeometry(3,2.6,2.2),L(0xe8e2d6));bx.position.y=1.3;bx.castShadow=true;k.add(bx);
+  const aw=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.12,1),L(0x2b4a7a));aw.position.set(0,2.5,1.5);aw.rotation.x=0.25;k.add(aw);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.5),new THREE.MeshBasicMaterial({map:W.textTex(['CORNER STORE'],{w:512,h:96,size:56,fg:'#fff',bg:'#b00000',font:'Oswald'})}));sg.position.set(0,2.85,1.12);k.add(sg);scene.add(k);
+  W.addCol([[sp[0]-1.5,sp[1]-1.1],[sp[0]+1.5,sp[1]-1.1],[sp[0]+1.5,sp[1]+1.1],[sp[0]-1.5,sp[1]+1.1]],2.6,'Corner store');
+  G.hotspots.push({r:3.2,x:sp[0],z:sp[1]+2,label:()=>'Shop at the corner store',fn:store});});
+function store(){const of=S.char.age>=21;dlg('Corner store','28th & Hoover-ish · in-game prices',`<p>Lotto tickets, warm energy drinks, a cat asleep on the chips.</p>${of?'':'<p class="note">You\'re under 21. In California that means no tobacco.</p>'}`,[
+  {t:'Pack of cigarettes (20)',pr:'$12',dis:!of,fn:()=>{if(G.pay(12,'Cigarettes')){SM.packs++;SM.cigs+=20;toast('20 cigarettes. Press K to smoke. Your lungs file a complaint.');}}},
+  {t:'Energy drink',pr:'$4',fn:()=>{if(G.pay(4,'Energy drink')){S.energy=Math.min(100,S.energy+20);toast('Tastes like a battery that went to the gym.');G.coffee&&G.coffee('Energy drink');}}},
+  {t:'Bag of chips',pr:'$3',fn:()=>{if(G.pay(3,'Chips')){S.hunger=Math.min(100,S.hunger+12);toast('The cat watches you. Judging.');}}},
+  {t:'Nicotine gum (to quit)',pr:'$18',fn:()=>{if(G.pay(18,'Nicotine gum')){SM.gum=(SM.gum||0)+10;toast('10 pieces. Chew one when cravings hit (it happens automatically).');}}},
+  {t:'Leave',alt:true}]);}
+
+/* ---------- smoking ---------- */
+const ember=new THREE.Mesh(new THREE.SphereGeometry(0.03,6,4),new THREE.MeshBasicMaterial({color:0xff5a1a}));const cig=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.12,6),new THREE.MeshLambertMaterial({color:0xf2f2f2}));cig.rotation.z=Math.PI/2;cig.add(ember);ember.position.y=0.06;cig.visible=false;scene.add(cig);
+const puffs=[];for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(0.09,6,5),new THREE.MeshBasicMaterial({color:0xdddddd,transparent:true,opacity:0,depthWrite:false}));scene.add(m);puffs.push({m,life:0});}
+let smoking=0;
+function onCampus(){return G.campusPolys.some(p=>pip(P.pos.x,P.pos.z,p));}
+G.actions.KeyK=()=>{if(P.car||P.bike){toast('Not while driving or biking.');return;}if(P.inside){toast(P.inside==='sigchi'?'A brother points at the door. "Outside, man."':'Not in here.');return;}
+  if(SM.cigs<=0){toast(S.char.age>=21?'You\'re out of cigarettes. The corner store is by The Row.':'You don\'t have any. (And you\'re under 21.)');return;}
+  if(smoking>0)return;SM.cigs--;SM.total++;smoking=6;SM.nic=Math.min(100,SM.nic+6);SM.last=S.gt;SM.smell=S.gt+60;S.energy=Math.min(100,S.energy+4);G.advance(6);
+  if(onCampus()){SM.warned++;if(SM.warned>=3&&Math.random()<0.5){S.money-=50;G.logTx&&G.logTx(-50,'DPS citation (smoking on campus)');toast('DPS: "USC is a smoke-free campus." That\'s a $50 citation.','big');}else toast('Someone points at a "Smoke-free campus" sign. DPS has been mentioned.');}
+  else toast(pick(['You light up. A pigeon looks disappointed.','Ash on your hoodie. Classic.','You cough. Nobody saw. Somebody saw.']));
+  if(SM.total===1)G.text&&G.text('Housemate (Palms)','did u start smoking?? the whole house smells like an airport bar');};
+G.hooks.push((dt,t)=>{if(smoking>0){smoking-=dt;const pc=P.pos;const hx=pc.x+Math.sin(P.yaw)*0.25,hz=pc.z+Math.cos(P.yaw)*0.25;cig.visible=!P.fp;cig.position.set(hx,1.62+Math.sin(t*0.8)*0.12,hz);cig.rotation.y=P.yaw;ember.material.color.setHSL(0.04,1,0.45+Math.sin(t*6)*0.1);
+    if(Math.random()<dt*2.5){const p=puffs.find(q=>q.life<=0);if(p){p.life=2.4;p.m.position.set(hx,1.75,hz);}}}else cig.visible=false;
+  for(const p of puffs){if(p.life>0){p.life-=dt;p.m.position.y+=dt*0.35;p.m.position.x+=dt*0.12;p.m.scale.setScalar(1+(2.4-p.life)*1.3);p.m.material.opacity=Math.max(0,p.life/2.4*0.35);}else p.m.material.opacity=0;}
+  // addiction: cravings
+  if(SM.nic>15){const since=S.gt-SM.last;if(since>240&&(!SM.crave||S.gt-SM.crave>120)){SM.crave=S.gt;if(SM.gum>0){SM.gum--;SM.nic=Math.max(0,SM.nic-4);toast('Craving hits. You chew nicotine gum instead. Proud of you.');}else{S.energy=Math.max(0,S.energy-6);toast(SM.cigs>0?'Craving. Your hand keeps drifting to your pocket. (K to smoke)':'Craving. You\'re irritable and out of cigarettes.');}}
+    if(since>1440*2)SM.nic=Math.max(0,SM.nic-0.002*dt*60);}
+  if(SM.nic>30&&P.stam>0.75)P.stam=Math.min(P.stam,0.75);});
+// smell affects looks & dates a little
+if(G.looks){const L0=G.looks;G.looks=()=>L0()-(S.gt<SM.smell?4:0)-(SM.nic>30?3:0);}
+G.hooks.push(()=>{const el=$('looks');if(el&&G.looks)el.textContent=Math.max(0,G.looks());});
+
+/* ---------- THE FOUNDER ---------- */
+let F=null;
+G.readyQ.push(()=>{const c=G.makeChar({skin:1,hair:1,hs:0,shirtC:'#f4efe3',pantsC:'#2aa59a',hat:0,build:2});c.g.scale.set(1.08,1.17,1.08);
+  const glasses=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.07,0.04),new THREE.MeshLambertMaterial({color:0x0a0a0a}));glasses.position.set(0,0.2,0.17);c.head.add(glasses);
+  const bc=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.34,0.46),new THREE.MeshLambertMaterial({color:0x5a3416}));bc.position.set(0,-0.78,0.05);c.rArm.add(bc);
+  const hand=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.04,0.16),new THREE.MeshLambertMaterial({color:0xc9a227}));hand.position.set(0,-0.6,0.05);c.rArm.add(hand);
+  // patterned trim on the swim shorts
+  [c.lLeg,c.rLeg].forEach(l=>{const band=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.06,0.26),new THREE.MeshLambertMaterial({color:0xf2e6c9}));band.position.set(0,-0.38,0);l.add(band);l.children[0].scale.y=0.5;l.children[0].position.y=-0.2;});
+  scene.add(c.g);const nm=W.label('The Founder',0,2.9,0,{max:70,k:0.75,fg:'#2aa59a'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.6,0);
+  const route=['tommy','leavey','mccarthy','village_sb','hecuba','tcc','bovard'].map(k=>[PL[k].x+3,PL[k].z+3]);F={c,wi:0,route,met:0};c.g.position.set(route[0][0],0,route[0][1]);
+  G.hotspots.push({r:2.8,pos:()=>c.g.visible?[c.g.position.x,c.g.position.z]:[1e6,1e6],label:()=>'Talk to the guy in swim trunks with a briefcase',fn:()=>founderTalk()});
+  G.hooks.push((dt,t)=>{const h=G.hour();c.g.visible=!P.inside&&h>=9&&h<21;if(!c.g.visible)return;const g=c.g;const d=Math.hypot(P.pos.x-g.position.x,P.pos.z-g.position.z);
+    if(d<3){g.rotation.y=Math.atan2(P.pos.x-g.position.x,P.pos.z-g.position.z);c.lArm.rotation.x=-0.3;return;}
+    const w=F.route[F.wi];const dx=w[0]-g.position.x,dz=w[1]-g.position.z,L=Math.hypot(dx,dz);if(L<1.2){F.wi=(F.wi+1)%F.route.length;return;}if(L>500){g.position.set(w[0],0,w[1]);return;}
+    const sp=1.9;g.position.x+=dx/L*sp*dt;g.position.z+=dz/L*sp*dt;g.rotation.y=Math.atan2(dx,dz);F.c.lLeg.rotation.x=Math.sin(t*5)*0.5;F.c.rLeg.rotation.x=-Math.sin(t*5)*0.5;F.c.lArm.rotation.x=-Math.sin(t*5)*0.4;F.c.rArm.rotation.x=0.05;});});
+const SCRIPT=[
+ ['F',"Hey. Hey. You look like a builder. Are you building?"],['Y','…I have a midterm Thursday.'],
+ ['F',"That's a no. That's fine. I was a no once. Then I dropped out of a fellowship that didn't exist yet."],
+ ['F',"I'm pre-seed. Pre-pre-seed, honestly. I'm at the soil stage."],['Y','What does your company do?'],
+ ['F',"Great question. Next question."],
+ ['F',"Okay, fine. We're building agentic infrastructure for… vibes. Vertical SaaS for frat houses. Party ops."],
+ ['F',"The TAM is every Thursday night in America. Do the math. I haven't. But you could."],
+ ['Y','Why are you wearing swim trunks?'],['F',"Because the pool is a meeting room if you believe in yourself. And a briefcase, because the pool is a meeting room."],
+ ['F',"These trunks? Tailored. Tailored swim trunks. You can't spell 'founder' without… well, you can. But you shouldn't."],
+ ['F',"Every SF founder I know is doing ketamine therapy now. That's what they tell me. I'm not. I'm doing Dulce breakfast burritos. Same effect on my calendar."],
+ ['Y','That sounds like a lot.'],['F',"Everything is a lot. That's the thesis. A lot, at scale."],
+ ['F',"You know who gets it? Clavicular. I've been watching his looksmaxxing streams. For research. Market research."],
+ ['F',"My take, not his: looksmaxxing is just founder-market fit for your face. Jawline as a moat. I'm writing a deck about it."],
+ ['Y','Please don\'t write a deck about it.'],['F',"Too late. Slide one is just a photo of my jaw. Slide two is the market."],
+ ['F',"Here's the thing about building. You don't build the product. You build the… building. Then you build in it."],
+ ['F',"I raised a friends-and-family round. My friends said no. My family said 'what.' So technically I'm bootstrapped."],
+ ['F',"I've done 400 coffee chats this semester. 397 at Ministry of Coffee. I'm on a first-name basis with the espresso machine."],
+ ['Y','How do you have time for class?'],['F',"Class? I'm auditing life. Pass/fail. Currently passing. Probably."],
+ ['F',"Valuation? We're pre-revenue, pre-product, pre-team. Post-vibes. So, call it a billion. Soft-circled."],
+ ['F',"My cofounder is a golden retriever. Not metaphorically. His name is Equity."],
+ ['F',"Okay I have to go. I have a call with a guy who knows a guy who once stood near a VC at a wedding."],
+ ['F',"Here's my card. It's blank. That's intentional. It's a whitespace opportunity."],
+ ['F',"One more thing. Build. Always be building. Even now. I'm building right now. This conversation? Seed round."],
+ ['Y','…Okay.'],['F',"Ship it. Fight On. Stay hydrated. Don't do ketamine. Do burritos."]];
+function founderTalk(){if(S.stinky){dlg('The Founder','',`<div class="who"><div class="av">F</div><q>Love the energy. Hate the smell. Let's take this offline. Very offline.</q></div>`,[{t:'Fair',alt:true}]);return;}
+  F.met++;const total=SCRIPT.length*6.5;let i=0;const start=performance.now();
+  dlg('The Founder','Unskippable. He has the floor.',`<div style="text-align:center"><div class="av" style="width:84px;height:84px;margin:4px auto 6px;border-radius:50%;background:#2aa59a;border:3px solid #ffcc00;display:grid;place-items:center;font:700 32px Oswald">F</div>
+    <div class="note">Tall. Broad. Sunglasses. Briefcase. Swim trunks. On Trousdale. In December.</div><div style="font:700 22px Oswald;margin:6px 0" id="fT">0:00</div>
+    <div id="fL" style="text-align:left;min-height:150px;font-size:16px"></div><div class="note" id="fB">Buzzwords: 0</div></div>`);
+  const keepEsc=G.actions.escape;G.actions.escape=()=>toast('The Founder: "Let me finish. This is the important part. It\'s all the important part."');G.timeRunsInUI=true;
+  let bw=0;const BUZZ=/(build|pre-seed|seed|agentic|TAM|SaaS|scale|thesis|moat|deck|bootstrapped|valuation|pre-revenue|ship|founder|round|whitespace|VC)/gi;
+  const show=()=>{const s=SCRIPT[i];const el=$('fL');if(!el)return;bw+=(s[1].match(BUZZ)||[]).length;$('fB').textContent='Buzzwords: '+bw;
+    el.innerHTML=SCRIPT.slice(Math.max(0,i-3),i+1).map(x=>`<div style="margin:6px 0;${x[0]==='Y'?'text-align:right;color:#ffcc00':''}"><b>${x[0]==='F'?'The Founder':'You'}:</b> ${esc(x[1])}</div>`).join('');if(x0())G.sfx('hic');};
+  const x0=()=>S.snd!==false&&SCRIPT[i][0]==='F';
+  show();const tick=()=>{if(!$('fT'))return;const el=(performance.now()-start)/1000;$('fT').textContent=Math.floor(el/60)+':'+String(Math.floor(el%60)).padStart(2,'0')+' / '+Math.floor(total/60)+':'+String(Math.round(total%60)).padStart(2,'0');
+    const want=Math.min(SCRIPT.length-1,Math.floor(el/6.5));if(want!==i){i=want;show();}
+    if(el>=total){G.actions.escape=keepEsc;G.timeRunsInUI=false;G.advance(5);
+      dlg('The Founder','He hands you a blank business card',`<p>"So. You in? Chief Vibes Officer. 0.01% equity, vesting over ten years, one-year cliff, unpaid."</p><p class="note">He said ${bw} buzzwords.</p>`,[
+        {t:'"I\'m in."',fn:()=>{S.founderCVO=true;G.addSpirit(2);toast('You are now Chief Vibes Officer of a company with no name.');setTimeout(()=>G.text&&G.text('The Founder','welcome to the team. standup is at the pool. bring a briefcase'),15000);}},
+        {t:'"I\'m going to pass."',alt:true,fn:()=>{toast('"Respect. That\'s what a founder would say." He walks off toward Leavey.');}}]);return;}
+    requestAnimationFrame(tick);};requestAnimationFrame(tick);}
 }
 
 </script>

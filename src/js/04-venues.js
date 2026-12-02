@@ -314,15 +314,15 @@ const mkC=(g,m)=>{const im=new THREE.InstancedMesh(g,m,CARN);im.castShadow=true;
 const cBody=mkC(cbG,L(0xffffff)),cCab=mkC(ccG,L(0x2a3440)),cWh=mkC(cwG,L(0x151515)),cHl=mkC(hlG,new THREE.MeshBasicMaterial({color:0xfff6d0}));
 const CC=[0xf2f2f2,0x1d1d1f,0x9ea3a8,0x2b4a7a,0x990000,0x5a5f66,0xd9d2c0,0x2f5d3a,0xffcc00];
 const cars=[];for(let i=0;i<CARN;i++){const rd=carRoads[i%carRoads.length];cars.push({rd,s:Math.random()*rd.L,d:i%2?1:-1,v:0,vmax:9+Math.random()*6,x:0,z:0,yaw:0});cBody.setColorAt(i,new THREE.Color(CC[i%CC.length]));}
-const cd=new THREE.Object3D();
+const cd=new THREE.Object3D();G.trafficCars=cars;
 G.hooks.push((dt,t)=>{const inside=!!P.inside;const night=G.hour()<6.5||G.hour()>17.5;cHl.material.color.setHex(night?0xfff6d0:0xb8b8b0);
   for(let i=0;i<CARN;i++){const c=cars[i];const rd=c.rd;
-    let blocked=false;const ahead=c.s+c.d*7;if(!inside){const pp=carPos(rd,clamp(ahead,0,rd.L),c.d);if(Math.hypot(pp[0]-P.pos.x,pp[1]-P.pos.z)<3.4&&P.pos.y<2)blocked=true;}
+    let blocked=false;const ahead=c.s+c.d*7;if(!inside){const pp=carPos(rd,clamp(ahead,0,rd.L),c.d);if(Math.hypot(pp[0]-P.pos.x,pp[1]-P.pos.z)<(P.car?5:3.4)&&P.pos.y<2)blocked=true;}
     for(let j=0;j<CARN&&!blocked;j++){if(j===i)continue;const o=cars[j];if(o.rd===rd&&o.d===c.d){const gap=(o.s-c.s)*c.d;if(gap>0&&gap<8)blocked=true;}}
     c.v=lerp(c.v,blocked?0:c.vmax,Math.min(1,dt*(blocked?4:0.8)));c.s+=c.d*c.v*dt;
     if(c.s>rd.L||c.s<0){const nr=carRoads[Math.floor(Math.random()*carRoads.length)];c.rd=nr;c.d=Math.random()<0.5?1:-1;c.s=c.d>0?0:nr.L;c.v=c.vmax*0.5;}
     const p=carPos(c.rd,c.s,c.d);c.x=p[0];c.z=p[1];c.yaw=p[2];
-    if(!inside&&Math.hypot(c.x-P.pos.x,c.z-P.pos.z)<1.9&&P.pos.y<1.5&&c.v>3){const nx=P.pos.x-c.x,nz=P.pos.z-c.z,nl=Math.hypot(nx,nz)||1;P.vel.x=nx/nl*9;P.vel.z=nz/nl*9;P.vel.y=6;P.onG=false;c.v=0;if(!c.honk||t-c.honk>3){c.honk=t;toast(pick(['HONK. Look both ways, Trojan.','A driver yells something about "USC kids."','You bounce off a Prius. Somehow fine.']));G.sfx('err');}}
+    if(!inside&&!P.car&&Math.hypot(c.x-P.pos.x,c.z-P.pos.z)<1.9&&P.pos.y<1.5&&c.v>3){const nx=P.pos.x-c.x,nz=P.pos.z-c.z,nl=Math.hypot(nx,nz)||1;P.vel.x=nx/nl*9;P.vel.z=nz/nl*9;P.vel.y=6;P.onG=false;c.v=0;if(!c.honk||t-c.honk>3){c.honk=t;toast(pick(['HONK. Look both ways, Trojan.','A driver yells something about "USC kids."','You bounce off a Prius. Somehow fine.']));G.sfx('err');}}
     cd.position.set(c.x,0,c.z);cd.rotation.set(0,c.yaw,0);cd.updateMatrix();cBody.setMatrixAt(i,cd.matrix);cCab.setMatrixAt(i,cd.matrix);cWh.setMatrixAt(i,cd.matrix);cHl.setMatrixAt(i,cd.matrix);}
   cBody.instanceMatrix.needsUpdate=cCab.instanceMatrix.needsUpdate=cWh.instanceMatrix.needsUpdate=cHl.instanceMatrix.needsUpdate=true;});
 function carPos(rd,s,d){const c=rd.cum;let k=1;while(k<c.length-1&&c[k]<s)k++;const a=rd.p[k-1],b=rd.p[k];const f=(s-c[k-1])/((c[k]-c[k-1])||1);const dx=b[0]-a[0],dz=b[1]-a[1],Ln=Math.hypot(dx,dz)||1;const off=Math.min(rd.w/4,3.2)*d;
