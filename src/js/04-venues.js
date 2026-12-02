@@ -73,7 +73,7 @@ const rk=room('rocks',"Rock & Reilly's",18,14,4.4,{floor:L(0xffffff,{map:planks(
   const aug=r.npc({skin:0,hair:2,hs:0,shirt:1,pants:1,hat:3,build:2},0,-2,0,'auggie');aug.drunk=4.2;aug.wp=[[0,-2.5],[-2.2,-1.2],[1.8,0.4],[-4,1.6],[3.6,-1.4],[0.6,2.6]];aug.wi=0;aug.wait=0;aug.hicT=4;aug.lineT=9;
   const nm=W.label('Auggie Rose',0,2.6,0,{max:30,k:0.75,fg:'#ffcc00'});W.scene.remove(nm);aug.g.add(nm);nm.position.set(0,2.55,0);W.labels[W.labels.length-1].room='rocks';
   r.aug=aug;
-  r.upd.push((dt,t)=>{const a=aug,c=a.c;const px=P.pos.x-r.ox,pz=P.pos.z;const dP=Math.hypot(px-a.g.position.x,pz-a.g.position.z);
+  r.upd.push((dt,t)=>{const a=aug,c=a.c;if(a.gone){a.g.visible=false;return;}a.g.visible=true;const px=P.pos.x-r.ox,pz=P.pos.z;const dP=Math.hypot(px-a.g.position.x,pz-a.g.position.z);
     if(a.fallen>0){a.fallen-=dt;a.g.rotation.z=lerp(a.g.rotation.z,1.45,dt*6);a.g.position.y=0.25;if(a.fallen<=0){a.g.rotation.z=0;a.g.position.y=0;bubble(a,"I meant to do that.");}return;}
     if(dP<2.6){a.g.rotation.y=Math.atan2(px-a.g.position.x,pz-a.g.position.z);a.c.lLeg.rotation.x=a.c.rLeg.rotation.x=0;}
     else if(a.wait>0)a.wait-=dt;else{const w=a.wp[a.wi];const dx=w[0]-a.g.position.x,dz=w[1]-a.g.position.z,d=Math.hypot(dx,dz);if(d<0.3){a.wi=(a.wi+1+rnd(2))%a.wp.length;a.wait=1.5+Math.random()*3;}else{const sp=0.75;const ang=Math.atan2(dx,dz)+Math.sin(t*1.7)*0.6*(a.drunk/5);a.g.position.x+=Math.sin(ang)*sp*dt;a.g.position.z+=Math.cos(ang)*sp*dt;a.g.rotation.y=ang;a.ph+=dt*5;G.animChar(c,a.ph,0.6);}}
@@ -81,7 +81,7 @@ const rk=room('rocks',"Rock & Reilly's",18,14,4.4,{floor:L(0xffffff,{map:planks(
     a.hicT-=dt;if(a.hicT<=0){a.hicT=5+Math.random()*6;if(!a.bub){bubble(a,'*hic*',1.2);if(dP<8)G.sfx('hic');}}
     a.lineT-=dt;if(a.lineT<=0){a.lineT=10+Math.random()*8;if(dP<9&&!a.bub)bubble(a,pick(AUG_AMB),4);}});
   r.hot(-1,-3.2,1.6,()=>'Order at the bar',()=>rocksBar());
-  G.hotspots.push({room:'rocks',r:2.1,pos:()=>[r.ox+aug.g.position.x,aug.g.position.z],label:()=>'Talk to Auggie Rose',fn:()=>auggie()});
+  G.hotspots.push({room:'rocks',r:2.1,pos:()=>aug.gone?[1e6,1e6]:[r.ox+aug.g.position.x,aug.g.position.z],label:()=>'Talk to Auggie Rose',fn:()=>G.augTalk?G.augTalk(auggie):auggie()});
   r.hot(-7.6,1,1.8,()=>'Play darts',()=>dartsMenu());
   r.onEnter=()=>{if(G.hour()>=21||G.hour()<2)toast("Rock's is packed tonight.");};
   r.upd.push(()=>{const h=G.hour();if(h>=2&&h<11&&P.inside==='rocks'){toast("Last call was a while ago. Rock's is closed.");exitRoom();}});}
@@ -102,7 +102,7 @@ function auggie(){const a=rk.aug;G.complete('auggie');const line=pick(AUG);bubbl
   dlg('Auggie Rose','Very much at Rock\'s',`<div class="who"><div class="av">AR</div><q>${esc(line)}</q></div>`,[
     {t:'"Auggie. Buddy. You good?"',fn:()=>{dlg('Auggie Rose','',`<div class="who"><div class="av">AR</div><q>${esc(pick(AUG))}</q></div>`,[{t:'Back',fn:()=>{auggie();return'keep';}}]);return'keep';}},
     {t:'Buy Auggie a water',pr:'Free',fn:()=>{a.drunk=Math.max(1.5,a.drunk-1);S.pw=true;G.addSpirit(3);dlg('Auggie Rose','Slightly less drunk',`<div class="who"><div class="av">AR</div><q>Water? For ME? You're a real one. Okay, okay, come here. Sigma Chi password tonight is <b>"Old Gold."</b> You did NOT hear it from me. Chad will kill me.</q></div><p class="note">You learned the Sigma Chi password.</p>`,[{t:'Thanks, Auggie'}]);return'keep';}},
-    {t:'Buy Auggie a beer',pr:'$8',fn:()=>{if(!G.pay(8,"Auggie's beer"))return;a.drunk+=1;G.addSpirit(1);if(a.drunk>6.5){a.fallen=3;a.drunk=5;bubble(rk.bartender,'Auggie, you\'re cut off, buddy.');toast('Auggie misses his stool by a full foot.');}else{bubble(a,'LEGEND. Fight On!');toast('Auggie is now singing at a TV.');}}},
+    {t:'Buy Auggie a beer',pr:'$8',fn:()=>{if(!G.pay(8,"Auggie's beer"))return;a.drunk+=1;G.addSpirit(1);if(a.drunk>6.5){if(G.augPuke){G.closeDlg();G.augPuke();return;}a.fallen=3;a.drunk=5;bubble(rk.bartender,'Auggie, you\'re cut off, buddy.');toast('Auggie misses his stool by a full foot.');}else if(a.drunk>5.6){bubble(a,'I could take you. I COULD take you.');toast('Auggie is getting a little… aggressive.');}else{bubble(a,'LEGEND. Fight On!');toast('Auggie is now singing at a TV.');}}},
     {t:'Darts with Auggie, $10 on it',fn:()=>{darts(10);return'keep';}},
     {t:'Leave him be',alt:true}]);}
 
