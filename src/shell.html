@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#990000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>USC Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game-day broadcast — loud, cardinal & gold, scoreboard type
+   IDEA: a Saturday at the Coliseum scoreboard laid over a walkable campus
+   PICTURE: the 3D campus itself, full-bleed
+   COLOUR and TYPE: cardinal #990000, gold #FFCC00, ink #140a0a; Oswald + Inter
+   LAYOUT: HUD at the edges, panels centred, nothing over the middle of the view */
+:root{--c:#990000;--cd:#6e0000;--g:#ffcc00;--ink:#140a0a;--pan:rgba(20,8,8,.88);--line:rgba(255,204,0,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#140a0a;color:#fff;font:15px/1.45 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none;z-index:5}
+.hud *{pointer-events:auto}
+#topl{top:max(10px,env(safe-area-inset-top));left:10px;display:flex;flex-direction:column;gap:6px}
+#score{display:flex;align-items:stretch;background:var(--ink);border:2px solid var(--g);border-radius:6px;overflow:hidden;font-family:Oswald,sans-serif;letter-spacing:.02em}
+#score>div{padding:4px 10px;display:flex;flex-direction:column;justify-content:center}
+#score .loc{background:var(--c);min-width:150px;max-width:260px}
+#score .loc b{font-size:17px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#score small{font:600 11px Inter,sans-serif;color:var(--g);opacity:.95}
+#score .clk b{font-size:19px;line-height:1.1;white-space:nowrap}
+#score .mon{background:var(--g);color:var(--ink)}
+#score .mon b{font-size:20px}
+#score .mon small{color:var(--cd)}
+#wxl{font:600 12px Inter;background:var(--pan);border-radius:5px;padding:4px 8px;max-width:340px}
+#bars{display:grid;grid-template-columns:auto 110px;gap:3px 8px;align-items:center;background:var(--pan);padding:6px 9px;border-radius:5px;font:600 11px Inter;width:max-content}
+.bar{height:7px;background:#3a2525;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);transition:width .3s}
+.bar.buzz i{background:#e88b2a}.bar.hun i{background:#7fc65a}.bar.en i{background:#5ab0e8}
+#topr{top:max(10px,env(safe-area-inset-top));right:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.btn{font:700 13px Inter;background:var(--c);color:#fff;border:2px solid var(--g);border-radius:6px;padding:8px 12px;cursor:pointer;min-height:40px}
+.btn:hover{background:#b30000}.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.alt{background:var(--ink)}.btn.gold{background:var(--g);color:var(--ink);border-color:var(--ink)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+#mission{top:118px;right:10px;width:min(290px,46vw);background:var(--pan);border-left:4px solid var(--g);border-radius:5px;padding:8px 10px;font-size:13px}
+#mission b{font-family:Oswald;font-size:15px;color:var(--g);display:block}
+#mission .d{font:700 12px Inter;color:#ffdfa0}
+#arrow{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));width:44px;height:44px;margin-left:-22px;z-index:5;pointer-events:none;filter:drop-shadow(0 2px 2px #000)}
+#keys{bottom:10px;left:10px;background:var(--pan);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.6;max-width:min(560px,70vw)}
+#keys kbd{font:700 11px Inter;background:#fff;color:var(--ink);border-radius:3px;padding:0 4px;margin-right:2px}
+#prompt{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);background:var(--ink);border:2px solid var(--g);border-radius:8px;padding:8px 14px;font:700 15px Inter;z-index:6;display:none;cursor:pointer;white-space:nowrap}
+#prompt kbd{background:var(--g);color:var(--ink);border-radius:4px;padding:1px 7px;margin-right:6px}
+#toasts{position:fixed;left:50%;top:84px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:9;pointer-events:none}
+.toast{background:var(--ink);border:2px solid var(--g);border-radius:6px;padding:7px 14px;font:700 14px Inter;animation:tin .25s ease-out}
+.toast.money{border-color:#7fc65a}.toast.big{background:var(--c);font:700 18px Oswald;letter-spacing:.03em}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+.ov{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(10,4,4,.55);padding:12px}
+.ov.on{display:flex}
+.panel{background:var(--ink);border:3px solid var(--g);border-radius:10px;width:min(560px,100%);max-height:92vh;overflow:auto;box-shadow:0 14px 40px #000}
+.panel h2{margin:0;font:700 26px/1.1 Oswald;letter-spacing:.02em;background:var(--c);padding:12px 16px;border-bottom:3px solid var(--g);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel h2 small{font:600 12px Inter;color:var(--g)}
+.panel .bd{padding:14px 16px}
+.panel p{margin:0 0 10px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts .btn{text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.opts .btn span.pr{font:700 14px Oswald;color:var(--g);white-space:nowrap}
+.note{font-size:12px;opacity:.7;margin-top:10px}
+.who{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.who .av{flex:none;width:54px;height:54px;border-radius:50%;background:var(--c);border:2px solid var(--g);display:grid;place-items:center;font:700 20px Oswald}
+.who q{display:block;font-size:16px;quotes:none;font-style:italic}
+#title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 30%,#b30000 0%,#6e0000 55%,#2a0505 100%);text-align:center;padding:20px}
+#title h1{font:700 clamp(46px,11vw,110px)/.9 Oswald;margin:0;color:var(--g);letter-spacing:.02em;text-shadow:0 5px 0 #4a0000}
+#title h1 span{display:block;color:#fff;font-size:.42em;letter-spacing:.3em;margin-top:8px}
+#title .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#title .btn{font-size:18px;padding:12px 26px}
+#title .ft{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));font-size:11px;opacity:.8;max-width:680px;padding:0 10px}
+#title .ft a{color:var(--g)}
+#loadbar{width:min(340px,80vw);height:8px;background:#3a0b0b;border-radius:4px;overflow:hidden}#loadbar i{display:block;height:100%;width:0;background:var(--g)}
+#loadtx{font:600 13px Inter;color:#ffe9a8;min-height:18px}
+#helmet{width:min(150px,32vw)}
+.grid2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 10px;align-items:center}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw button{width:30px;height:30px;border-radius:50%;border:2px solid #555;cursor:pointer}
+.sw button.on{border-color:var(--g);box-shadow:0 0 0 2px var(--g)}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{font:600 12px Inter;background:#2a1515;color:#fff;border:1px solid #6b3b3b;border-radius:5px;padding:6px 9px;cursor:pointer;min-height:34px}
+.seg button.on{background:var(--g);color:var(--ink);border-color:var(--g)}
+input[type=text],input[type=number]{font:16px Inter;background:#2a1515;color:#fff;border:1px solid #6b3b3b;border-radius:5px;padding:7px 9px;width:100%}
+#preview{width:100%;height:190px;background:linear-gradient(#3a1010,#140a0a);border-radius:8px;margin-bottom:10px;display:block}
+.list{display:flex;flex-direction:column;gap:6px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#22100f;border:1px solid #4b2626;border-radius:6px;padding:7px 9px}
+.li .t b{display:block;font-size:14px}.li .t small{opacity:.75;font-size:12px}
+.li.done{opacity:.55}.li .ck{color:#7fc65a;font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+#mapov .panel{width:min(980px,100%);height:min(760px,92vh);display:flex;flex-direction:column}
+#mapwrap{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 220px}
+#mapc{width:100%;height:100%;display:block;cursor:grab;background:#d9d0c0;touch-action:none}
+#maplist{overflow:auto;padding:8px;border-left:2px solid var(--line);font-size:13px}
+#maplist button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;padding:7px 6px;border-radius:4px;cursor:pointer;font:600 13px Inter}
+#maplist button:hover,#maplist button:focus-visible{background:var(--c)}
+@media(max-width:700px){#mapwrap{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 140px}#maplist{border-left:0;border-top:2px solid var(--line)}#keys{display:none}#mission{top:auto;bottom:150px;right:8px}#topr{max-width:52vw}#topr .btn{padding:6px 8px;font-size:12px}#score .loc{min-width:100px;max-width:150px}#bars{grid-template-columns:auto 70px}}
+#mg{width:100%;height:auto;aspect-ratio:4/3;display:block;background:#1d0c0c;border-radius:8px;touch-action:none;cursor:crosshair}
+#chalkc{width:100%;aspect-ratio:1;display:block;background:#8d8a83;border-radius:6px;touch-action:none;cursor:crosshair}
+.sb{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;text-align:center;font-family:Oswald;background:#000;border:2px solid var(--g);border-radius:8px;padding:8px;margin-bottom:10px}
+.sb .tm b{display:block;font-size:40px;line-height:1;color:var(--g)}.sb .tm span{font-size:15px}
+.sb .mid{font-size:16px;color:#fff}.sb .mid b{display:block;font-size:22px;color:#ff5d5d}
+#pbp{height:150px;overflow:auto;background:#1d0c0c;border-radius:6px;padding:8px;font-size:13px;margin-bottom:10px}
+#pbp div{padding:2px 0;border-bottom:1px solid #3a1c1c}
+.idcard{background:linear-gradient(135deg,#fff 0%,#f3e7c4 100%);color:#222;border-radius:10px;padding:12px;display:grid;grid-template-columns:70px 1fr;gap:10px;border:3px solid var(--c);margin-bottom:10px}
+.idcard .ph{background:var(--c);border-radius:6px;display:grid;place-items:center;color:var(--g);font:700 28px Oswald}
+.idcard b{color:var(--c);font:700 13px Oswald;letter-spacing:.05em}
+#touch{display:none}
+.touch #touch{display:block}
+#joy{position:fixed;left:18px;bottom:24px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,204,0,.6);z-index:6;touch-action:none}
+#joy i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,204,0,.75)}
+#tbtns{position:fixed;right:14px;bottom:22px;display:grid;grid-template-columns:repeat(3,58px);gap:8px;z-index:6}
+#tbtns button{width:58px;height:58px;border-radius:50%;background:rgba(153,0,0,.85);color:#fff;border:2px solid var(--g);font:700 12px Inter}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .35s}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}#fade{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="fade"></div>
+
+<div id="title">
+  <svg id="helmet" viewBox="0 0 200 170" aria-hidden="true"><path d="M30 150 C20 90 45 40 100 38 C155 40 180 90 170 150 L140 150 L138 112 L62 112 L60 150 Z" fill="#ffcc00" stroke="#4a0000" stroke-width="6"/><path d="M60 112 L140 112 L136 128 L64 128Z" fill="#4a0000"/><path d="M100 38 C70 10 60 4 40 2 C70 18 82 30 92 40 Z M100 38 C130 10 140 4 160 2 C130 18 118 30 108 40 Z" fill="#990000"/><path d="M88 40 Q100 -6 112 40 Z" fill="#990000" stroke="#4a0000" stroke-width="4"/></svg>
+  <h1>USC Simulator<span>FIGHT ON</span></h1>
+  <div id="loadbar"><i></i></div>
+  <div id="loadtx">Loading campus…</div>
+  <div class="row"><button class="btn gold" id="play" disabled>Play</button><button class="btn alt" id="tcust" disabled>Customize character</button></div>
+  <div class="ft">A fan project. Not affiliated with or endorsed by the University of Southern California. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL). Weather: <a href="https://open-meteo.com">Open-Meteo</a>. 3D: three.js.</div>
+</div>
+
+<div class="hud" id="topl">
+  <div id="score"><div class="loc"><small id="area">USC</small><b id="locname">Hahn Plaza</b></div><div class="clk"><small id="day">WED</small><b id="clock">9:00 AM</b></div><div class="mon"><small>CASH</small><b id="money">$60</b></div></div>
+  <div id="wxl">—</div>
+  <div id="bars"><span>Hunger</span><div class="bar hun"><i id="bh"></i></div><span>Energy</span><div class="bar en"><i id="be"></i></div><span>Buzz</span><div class="bar buzz"><i id="bz"></i></div><span>Spirit</span><b id="spirit" style="color:var(--g)">0</b></div>
+</div>
+<div class="hud" id="topr"><button class="btn gold" id="bTodo">Things to do (L)</button><button class="btn" id="bMap">Map (M)</button><button class="btn" id="bSpeed">1×</button><button class="btn alt" id="bMenu">Menu</button></div>
+<div class="hud" id="mission"><b id="mt">—</b><div id="mdsc"></div><div class="d" id="mdist"></div></div>
+<svg id="arrow" viewBox="0 0 44 44"><g id="arrg"><path d="M22 3 L36 36 L22 28 L8 36 Z" fill="#ffcc00" stroke="#4a0000" stroke-width="2.5"/></g></svg>
+<div class="hud" id="keys"><kbd>WASD</kbd>move <kbd>Shift</kbd>run <kbd>Space</kbd>jump <kbd>E</kbd>use <kbd>B</kbd>bike <kbd>R</kbd>swing <kbd>T</kbd>throw football <kbd>G</kbd>Fight On ✌ <kbd>V</kbd>1st person <kbd>F</kbd>fast-forward <kbd>N</kbd>+1 hour <kbd>J</kbd>next mission <kbd>L</kbd>things to do <kbd>M</kbd>map <kbd>H</kbd>hide keys · hold into a wall to climb · drag to look, scroll to zoom</div>
+<div id="prompt"></div>
+<div id="toasts"></div>
+
+<div id="touch"><div id="joy"><i></i></div><div id="tbtns"><button data-k="KeyR">Swing</button><button data-k="KeyG">Fight On</button><button data-k="KeyE">Use</button><button data-k="KeyT">Throw</button><button data-k="ShiftLeft">Run</button><button data-k="Space">Jump</button></div></div>
+
+<div class="ov" id="dlg"><div class="panel"><h2><span id="dlgT"></span><small id="dlgS"></small></h2><div class="bd" id="dlgB"></div></div></div>
+
+<div class="ov" id="mapov"><div class="panel"><h2><span>Travel to</span><button class="btn alt" id="mapX">Close</button></h2><div id="mapwrap"><canvas id="mapc"></canvas><div id="maplist"></div></div></div></div>
