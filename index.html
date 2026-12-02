@@ -131,7 +131,7 @@ input[type=text],input[type=number]{font:16px Inter;background:#2a1515;color:#ff
 <div class="hud" id="topl">
   <div id="score"><div class="loc"><small id="area">USC</small><b id="locname">Hahn Plaza</b></div><div class="clk"><small id="day">WED</small><b id="clock">9:00 AM</b></div><div class="mon"><small>CASH</small><b id="money">$60</b></div></div>
   <div id="wxl">—</div>
-  <div id="bars"><span>Hunger</span><div class="bar hun"><i id="bh"></i></div><span>Energy</span><div class="bar en"><i id="be"></i></div><span>Buzz</span><div class="bar buzz"><i id="bz"></i></div><span>Spirit</span><b id="spirit" style="color:var(--g)">0</b></div>
+  <div id="bars"><span>Hunger</span><div class="bar hun"><i id="bh"></i></div><span>Energy</span><div class="bar en"><i id="be"></i></div><span>Buzz</span><div class="bar buzz"><i id="bz"></i></div><span>Stamina</span><div class="bar"><i id="bst"></i></div><span>Spirit</span><b id="spirit" style="color:var(--g)">0</b><span>GPA</span><b id="gpa" style="color:#fff">—</b></div><div id="nextcls" style="font:600 12px Inter;background:var(--pan);border-radius:5px;padding:4px 8px;max-width:340px;display:none"></div>
 </div>
 <div class="hud" id="topr"><button class="btn gold" id="bTodo">Things to do (L)</button><button class="btn" id="bMap">Map (M)</button><button class="btn" id="bSpeed">1×</button><button class="btn alt" id="bMenu">Menu</button></div>
 <div class="hud" id="mission"><b id="mt">—</b><div id="mdsc"></div><div class="d" id="mdist"></div></div>
@@ -505,10 +505,11 @@ function rebuildPlayer(){const old=pc&&pc.g;pc=makeChar(S.char);if(old){pc.g.pos
 rebuildPlayer();GAME.rebuildPlayer=rebuildPlayer;
 
 /* ---------- bike ---------- */
-const bike=new THREE.Group();{const fr=new THREE.MeshLambertMaterial({color:0x990000}),bl=new THREE.MeshLambertMaterial({color:0x151515}),au=new THREE.MeshLambertMaterial({color:0xffcc00});
-  const wg=new THREE.TorusGeometry(0.34,0.05,8,20);[0.55,-0.55].forEach(z=>{const w=new THREE.Mesh(wg,bl);w.rotation.y=Math.PI/2;w.position.set(0,0.36,z);w.castShadow=true;bike.add(w);});
-  box(0.06,0.06,1.05,fr,0,0.62,0,bike);const st=box(0.06,0.55,0.06,fr,0,0.7,-0.18,bike);st.rotation.x=0.25;box(0.2,0.06,0.28,bl,0,0.98,-0.24,bike);
-  box(0.06,0.5,0.06,fr,0,0.8,0.45,bike);box(0.55,0.05,0.05,au,0,1.05,0.47,bike);}
+const bike=new THREE.Group();const bikeWheels=[];const bikeBody=new THREE.Group();bike.add(bikeBody);{const fr=new THREE.MeshLambertMaterial({color:0x990000}),bl=new THREE.MeshLambertMaterial({color:0x151515}),au=new THREE.MeshLambertMaterial({color:0xffcc00}),sp=new THREE.MeshLambertMaterial({color:0xbdbdbd});
+  const wg=new THREE.TorusGeometry(0.34,0.05,8,20);[0.55,-0.55].forEach(z=>{const holder=new THREE.Group();holder.position.set(0,0.36,z);holder.rotation.y=Math.PI/2;const w=new THREE.Group();w.add(new THREE.Mesh(wg,bl));
+    for(let k=0;k<3;k++){const s_=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.015,0.015),sp);s_.rotation.z=k*Math.PI/3;w.add(s_);}w.children.forEach(c=>c.castShadow=true);holder.add(w);bikeBody.add(holder);bikeWheels.push(w);});
+  box(0.06,0.06,1.05,fr,0,0.62,0,bikeBody);const st=box(0.06,0.55,0.06,fr,0,0.7,-0.18,bikeBody);st.rotation.x=0.25;box(0.2,0.06,0.28,bl,0,0.98,-0.24,bikeBody);
+  box(0.06,0.5,0.06,fr,0,0.8,0.45,bikeBody);box(0.55,0.05,0.05,au,0,1.05,0.47,bikeBody);box(0.05,0.05,0.12,bl,0,0.62,0.6,bikeBody);}
 bike.visible=false;scene.add(bike);
 
 /* ---------- collision ---------- */
@@ -560,18 +561,25 @@ GAME.toast=toast;
 const balls=[];const ballG=new THREE.SphereGeometry(0.15,10,8);ballG.scale(1,1,1.7);const ballM=new THREE.MeshLambertMaterial({color:0x7a3e1a});
 const rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:0xffffff}));rope.visible=false;rope.frustumCulled=false;scene.add(rope);
 const camFwd=()=>new THREE.Vector3(-Math.sin(cy),0,-Math.cos(cy));
-actions.Space=()=>{if(PLY.bike)return;PLY.jumpBuf=0.14;};
+actions.Space=()=>{if(PLY.bike){if(PLY.onG){PLY.vel.y=4.6;PLY.onG=false;GAME.sfx&&GAME.sfx('jump');}return;}if(PLY.swing)return;PLY.jumpBuf=0.14;};
 function tryJump(){if(PLY.jumpBuf>0&&(PLY.onG||PLY.coyote>0||PLY.climbing)){PLY.vel.y=7.6;PLY.onG=false;PLY.climbing=false;PLY.coyote=0;PLY.jumpBuf=0;GAME.sfx&&GAME.sfx('jump');}}
 actions.KeyB=()=>{if(PLY.inside){toast('No bikes indoors.');return;}if(PLY.bike)return;const f=camFwd();bike.position.set(PLY.pos.x+f.z*1.4,groundAt(PLY.pos.x,PLY.pos.z,PLY.pos.y),PLY.pos.z-f.x*1.4);bike.rotation.y=PLY.yaw;PLY.bikeHead=PLY.yaw;bike.visible=true;toast('Bike delivered. Press E to ride.');};
-actions.KeyR=()=>{if(PLY.inside||PLY.bike)return;const f=camFwd();const a=PLY.pos.clone().addScaledVector(f,13);a.y=PLY.pos.y+17;PLY.swing={a,L:PLY.pos.distanceTo(a)};PLY.onG=false;rope.visible=true;GAME.sfx&&GAME.sfx('swing');};
-actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;PLY.vel.y+=2;}};
+function swingAnchor(){const base=camFwd();const o=PLY.pos.clone().add(new THREE.Vector3(0,1.6,0));const q=new THREE.Vector3();let best=null,bs=1e9;
+  for(const yo of[0,0.3,-0.3,0.6,-0.6,0.95,-0.95])for(const el of[0.55,0.8,1.05,0.35,1.3]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
+    for(let r=3;r<95;r+=1){q.copy(o).addScaledVector(d,r);let hitB=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hitB=true;break;}}
+      if(hitB){const score=r*(1+Math.abs(yo)*0.8)-(q.y-o.y)*0.3;if(q.y>o.y+4&&score<bs){bs=score;best=q.clone().addScaledVector(d,-0.6);}break;}}if(best&&yo===0)break;}
+  return best;}
+const hook=new THREE.Mesh(new THREE.SphereGeometry(0.18,8,6),new THREE.MeshBasicMaterial({color:0xffcc00}));hook.visible=false;scene.add(hook);
+actions.KeyR=()=>{if(PLY.inside||PLY.bike)return;const a=swingAnchor();if(!a){toast('Nothing to attach to. Aim at a building.');GAME.sfx&&GAME.sfx('err');return;}
+  const L=PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)).distanceTo(a);PLY.swing={a,L:Math.max(4,L*0.95),t:0};PLY.onG=false;PLY.climbing=false;rope.visible=true;hook.visible=true;hook.position.copy(a);PLY.vel.y=Math.max(PLY.vel.y*0.5,6.5);PLY.pos.y+=0.1;GAME.sfx&&GAME.sfx('swing');};
+actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;hook.visible=false;const h=new THREE.Vector3(PLY.vel.x,0,PLY.vel.z);if(h.lengthSq()>1)PLY.vel.addScaledVector(h.normalize(),2.5);PLY.vel.y+=3.2;}};
 actions.KeyT=()=>{const f=camFwd();const m=new THREE.Mesh(ballG,ballM);m.castShadow=true;m.position.copy(PLY.pos).add(new THREE.Vector3(0,1.6,0)).addScaledVector(f,0.6);scene.add(m);
   balls.push({m,v:f.multiplyScalar(17).add(new THREE.Vector3(0,6.5,0)).add(PLY.vel.clone().multiplyScalar(0.5)),life:8});if(balls.length>8){const b=balls.shift();scene.remove(b.m);}GAME.sfx&&GAME.sfx('throw');};
-actions.KeyG=()=>{PLY.emote=2.2;GAME.onEmote&&GAME.onEmote();GAME.sfx&&GAME.sfx('fight');};
+actions.KeyG=()=>{if(PLY.bike){GAME.sfx&&GAME.sfx('ding');GAME.sfx&&setTimeout(()=>GAME.sfx('ding'),150);toast('*ring ring*');return;}PLY.emote=2.2;GAME.onEmote&&GAME.onEmote();GAME.sfx&&GAME.sfx('fight');};
 actions.KeyV=()=>{PLY.fp=!PLY.fp;};
 actions.KeyH=()=>{S.keys=!S.keys;$('keys').style.display=S.keys?'':'none';};
 function useBike(){if(PLY.bike){PLY.bike=false;PLY.pos.x+=Math.cos(PLY.bikeHead)*0.9;PLY.pos.z-=Math.sin(PLY.bikeHead)*0.9;return true;}
-  if(bike.visible&&bike.position.distanceTo(PLY.pos)<2.4&&!PLY.inside){PLY.bike=true;PLY.bikeSpd=0;PLY.bikeHead=bike.rotation.y;return true;}return false;}
+  if(bike.visible&&bike.position.distanceTo(PLY.pos)<2.4&&!PLY.inside){PLY.bike=true;PLY.bikeSpd=0;PLY.steer=0;PLY.lean=0;bike.rotation.z=0;PLY.bikeHead=bike.rotation.y;return true;}return false;}
 GAME.useBike=useBike;GAME.bike=bike;
 
 /* ---------- update ---------- */
@@ -581,39 +589,51 @@ function updatePlayer(dt,t){
   const mag=Math.min(1,Math.hypot(f,s));let run=keys.has('ShiftLeft')||keys.has('ShiftRight');PLY.stam=PLY.stam??1;if(run&&mag>0.1&&!PLY.bike){PLY.stam=Math.max(0,PLY.stam-dt*0.11);if(PLY.stam<=0.01){run=false;PLY.winded=1.5;}}else PLY.stam=Math.min(1,PLY.stam+dt*0.18);if(PLY.winded>0){PLY.winded-=dt;run=false;}
   const buzz=S.buzz;const tired=S.energy<5||S.hunger<3;
   const P=PLY;
-  if(P.bike){P.bikeSpd=clamp(P.bikeSpd+(f>0?6*f:f<0?9*f:-1.5*Math.sign(P.bikeSpd))*dt,-2,run?13:10);if(Math.abs(P.bikeSpd)<0.05&&f===0)P.bikeSpd=0;
-    P.bikeHead-=s*dt*1.9*clamp(Math.abs(P.bikeSpd)/4,0.25,1)+(buzz>2?Math.sin(t*1.3)*0.004*buzz:0);
-    P.vel.x=-Math.sin(P.bikeHead)*-P.bikeSpd*-1;P.vel.x=Math.sin(P.bikeHead)*P.bikeSpd;P.vel.z=Math.cos(P.bikeHead)*P.bikeSpd;P.yaw=P.bikeHead;P.bikeDist+=Math.abs(P.bikeSpd)*dt;}
-  else if(P.swing){P.vel.y-=22*dt;const fw=camFwd();P.vel.addScaledVector(fw,6*dt*mag*(f>=0?1:-1));}
+  if(P.bike){const v=P.bikeSpd;const sprint=run&&P.stam>0.05;if(sprint&&f>0)P.stam=Math.max(0,P.stam-dt*0.08);
+    let acc=0;if(f>0)acc=f*(sprint?4.2:3.0)*(1-Math.max(0,v)/(sprint?12.5:9));else if(f<0)acc=v>0.4?-7.5*(-f):-1.2;acc-=Math.sign(v)*(0.22+0.012*v*v);if(f===0&&Math.abs(v)<0.25){P.bikeSpd=0;acc=0;}
+    P.bikeSpd=clamp(v+acc*dt,-1.6,13);
+    const maxSt=0.6/(1+Math.abs(P.bikeSpd)*0.16);const tgtSt=-s*maxSt+(buzz>2?Math.sin(t*1.3)*0.05*Math.min(buzz,6):0);P.steer=lerp(P.steer||0,tgtSt,Math.min(1,dt*6));
+    let yr=P.bikeSpd*Math.tan(P.steer)/1.05;const wet=GAME.wx&&GAME.wx.rain>0.05;const mu=(wet?0.42:0.8)*9.8;const lat=Math.abs(P.bikeSpd*yr);
+    if(lat>mu){yr*=mu/lat;P.slip=(P.slip||0)+dt;if(P.slip>0.35&&!P.skidMsg){P.skidMsg=1;toast(wet?'The wet pavement takes the corner from you.':'Back tire skids!');}}else{P.slip=0;P.skidMsg=0;}
+    P.bikeHead+=yr*dt;P.lean=lerp(P.lean||0,clamp(-Math.atan2(P.bikeSpd*yr,9.8),-0.6,0.6),Math.min(1,dt*8));
+    const slide=P.slip>0?0.25:0;const hx=Math.sin(P.bikeHead)*P.bikeSpd,hz=Math.cos(P.bikeHead)*P.bikeSpd;P.vel.x=lerp(hx,P.vel.x,slide);P.vel.z=lerp(hz,P.vel.z,slide);
+    P.yaw=P.bikeHead;P.bikeDist+=Math.abs(P.bikeSpd)*dt;for(const w of bikeWheels)w.rotation.z-=P.bikeSpd*dt/0.34;
+    if(!drag&&Math.abs(P.bikeSpd)>2){const want=P.bikeHead+Math.PI;cy=lerp_ang(cy,want,Math.min(1,dt*1.6));}}
+  else if(P.swing){const sw=P.swing;sw.t+=dt;sw.L=clamp(sw.L-(keys.has('Space')?7*dt:0),3,90);
+    P.vel.y-=22*dt;const fw=camFwd();const hv=new THREE.Vector3(P.vel.x,0,P.vel.z);const pumpDir=hv.lengthSq()>4?hv.normalize():fw;if(f>0)P.vel.addScaledVector(pumpDir,9*dt*f);if(s){const rt=new THREE.Vector3(Math.cos(cy),0,-Math.sin(cy));P.vel.addScaledVector(rt,5*dt*s);}
+    P.vel.multiplyScalar(1-0.06*dt);if(P.vel.length()>22)P.vel.setLength(22);const hd=new THREE.Vector3(P.vel.x,0,P.vel.z);if(hd.lengthSq()>1)P.yaw=Math.atan2(hd.x,hd.z);}
   else{const fw=camFwd(),rt=new THREE.Vector3(Math.cos(cy),0,-Math.sin(cy));
     tmp.set(0,0,0).addScaledVector(fw,f).addScaledVector(rt,s);if(tmp.lengthSq()>0)tmp.normalize();
     if(buzz>1.5&&mag>0){const wob=Math.sin(t*1.6)*0.12*Math.min(buzz,6);tmp.applyAxisAngle(new THREE.Vector3(0,1,0),wob);}
     const sp=(run&&!tired?8.2:4.3)*(tired?0.65:1)*mag*(P.inside?0.75:1);
-    const k=P.onG?Math.min(1,14*dt):Math.min(1,2.5*dt);P.vel.x=lerp(P.vel.x,tmp.x*sp,k);P.vel.z=lerp(P.vel.z,tmp.z*sp,k);
+    if(P.onG||P.climbing){const k=Math.min(1,14*dt);P.vel.x=lerp(P.vel.x,tmp.x*sp,k);P.vel.z=lerp(P.vel.z,tmp.z*sp,k);}
+    else{P.vel.x+=tmp.x*7*dt*mag;P.vel.z+=tmp.z*7*dt*mag;const hs_=Math.hypot(P.vel.x,P.vel.z);const cap=Math.max(sp,hs_*(1-0.25*dt));if(hs_>cap){P.vel.x*=cap/hs_;P.vel.z*=cap/hs_;}}
     if(mag>0.05)P.yaw=Math.atan2(tmp.x,tmp.z);}
   P.jumpBuf=Math.max(0,(P.jumpBuf||0)-dt);P.coyote=P.onG?0.12:Math.max(0,(P.coyote||0)-dt);tryJump();
   if(P.climbing){P.vel.y=4.6;}else if(!P.swing)P.vel.y-=22*dt;
   P.pos.addScaledVector(P.vel,dt);
-  if(P.swing){const d=P.pos.clone().sub(P.swing.a);const L=d.length();if(L>P.swing.L){d.multiplyScalar(1/L);P.pos.copy(P.swing.a).addScaledVector(d,P.swing.L);const vr=P.vel.dot(d);if(vr>0)P.vel.addScaledVector(d,-vr);}
-    const ra=rope.geometry.attributes.position;ra.setXYZ(0,P.swing.a.x,P.swing.a.y,P.swing.a.z);ra.setXYZ(1,P.pos.x,P.pos.y+1.5,P.pos.z);ra.needsUpdate=true;}
+  if(P.swing){const sw=P.swing;const hand=P.pos.clone().add(new THREE.Vector3(0,1.5,0));const d=hand.clone().sub(sw.a);const L=d.length();d.multiplyScalar(1/(L||1));
+    if(L>sw.L){const stretch=L-sw.L;const vr=P.vel.dot(d);P.vel.addScaledVector(d,-(stretch*20+Math.max(0,vr)*6)*dt);if(L>sw.L*1.12){P.pos.addScaledVector(d,-(L-sw.L*1.12));const vr2=P.vel.dot(d);if(vr2>0)P.vel.addScaledVector(d,-vr2);}}
+    if(sw.a.y<hand.y-0.5&&L<6){actions.up_KeyR();}
+    const ra=rope.geometry.attributes.position;ra.setXYZ(0,sw.a.x,sw.a.y,sw.a.z);ra.setXYZ(1,hand.x,hand.y+0.15,hand.z);ra.needsUpdate=true;}
   if(P.inside&&GAME.roomCollide)GAME.roomCollide(P.pos);
   else{const hit=collide(P.pos,P.bike?0.5:0.35);
     if(hit&&!P.bike&&mag>0.3){const into=-(tmp.x*hit.nx+tmp.z*hit.nz);if(into>0.4){P.climb+=dt;if(P.climb>0.22)P.climbing=true;}else P.climb=0;
       if(P.climbing&&P.pos.y>=hit.h-0.05){P.pos.y=hit.h+0.02;P.pos.x-=hit.nx*0.7;P.pos.z-=hit.nz*0.7;P.climbing=false;P.vel.y=0;}}
     else{if(P.climbing&&!hit){P.climbing=false;}P.climb=0;}
-    if(hit&&P.bike&&Math.abs(P.bikeSpd)>6){P.bikeSpd*=-0.3;toast('Ouch.');}}
+    if(hit&&P.bike){const sp_=Math.abs(P.bikeSpd);if(sp_>6.5){P.bike=false;P.vel.set(hit.nx*3,4,hit.nz*3);P.onG=false;P.squash=0.25;S.energy=Math.max(0,S.energy-3);bike.position.copy(P.pos);bike.rotation.z=1.3;toast(['You ate it.','Wall: 1, you: 0.','A tour group watched that.'][Math.floor(Math.random()*3)]);GAME.sfx&&GAME.sfx('err');}else{P.bikeSpd*=0.4;}}}
   if(P.climbing&&mag<0.3)P.climbing=false;
   const g=P.inside?0:groundAt(P.pos.x,P.pos.z,P.pos.y);
-  if(P.pos.y<=g){P.pos.y=g;if(P.vel.y<-6)P.squash=Math.min(0.25,-P.vel.y*0.012);if(P.vel.y<-14&&!P.inside)GAME.toast&&toast('Oof. Hard landing.');P.vel.y=0;P.onG=true;if(P.swing){P.swing=null;rope.visible=false;}}else if(P.pos.y>g+0.05)P.onG=false;
+  if(P.pos.y<=g){P.pos.y=g;if(P.swing&&P.vel.y<0&&P.swing.t>0.5){actions.up_KeyR();}if(P.vel.y<-6)P.squash=Math.min(0.25,-P.vel.y*0.012);if(P.vel.y<-14&&!P.inside)GAME.toast&&toast('Oof. Hard landing.');P.vel.y=0;P.onG=true;if(P.swing){P.swing=null;rope.visible=false;}}else if(P.pos.y>g+0.05)P.onG=false;
   // character pose
   const hs=Math.hypot(P.vel.x,P.vel.z);P.ph+=dt*(P.bike?Math.abs(P.bikeSpd)*1.4:hs*2.4);
   pc.g.position.copy(P.pos);pc.g.rotation.y=lerp_ang(pc.g.rotation.y,P.yaw,Math.min(1,12*dt));pc.g.rotation.z=buzz>2?Math.sin(t*1.4)*0.03*Math.min(buzz,6):0;
-  if(P.bike){bike.position.copy(P.pos);bike.rotation.y=P.bikeHead;pc.g.position.y+=0.15;pc.lLeg.rotation.x=-1.1+Math.sin(P.ph)*0.5;pc.rLeg.rotation.x=-1.1-Math.sin(P.ph)*0.5;pc.lArm.rotation.x=pc.rArm.rotation.x=-1.1;}
+  if(P.bike){bike.position.copy(P.pos);bike.rotation.set(0,P.bikeHead,0);bikeBody.rotation.z=P.lean||0;pc.g.rotation.z=(P.lean||0)*1.05;pc.g.position.y+=0.15;pc.lLeg.rotation.x=-1.1+Math.sin(P.ph)*0.5;pc.rLeg.rotation.x=-1.1-Math.sin(P.ph)*0.5;pc.lArm.rotation.x=pc.rArm.rotation.x=-1.1;}
   else if(P.climbing){const c=Math.sin(t*9)*0.6;pc.lArm.rotation.x=-2.6+c;pc.rArm.rotation.x=-2.6-c;pc.lLeg.rotation.x=c*0.6;pc.rLeg.rotation.x=-c*0.6;}
   else if(!P.onG){pc.lArm.rotation.x=pc.rArm.rotation.x=P.swing?-2.9:-0.6;pc.lLeg.rotation.x=0.4;pc.rLeg.rotation.x=-0.3;}
   else animChar(pc,P.ph,Math.min(1,hs/4),dt);
   if(P.emote>0){P.emote-=dt;pc.rArm.rotation.x=-2.9;pc.rArm.rotation.z=0.15;}else pc.rArm.rotation.z=0;
-  pc.g.visible=!P.fp;P.squash=Math.max(0,(P.squash||0)-dt*1.2);pc.g.scale.set(1+P.squash*0.5,1-P.squash,1+P.squash*0.5);if(P.bike)bike.rotation.z=clamp(-s*P.bikeSpd*0.025,-0.35,0.35);else bike.rotation.z=0;
+  pc.g.visible=!P.fp;P.squash=Math.max(0,(P.squash||0)-dt*1.2);pc.g.scale.set(1+P.squash*0.5,1-P.squash,1+P.squash*0.5);
   // energy cost
   return{hs,run,mag};}
 function lerp_ang(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t;}
@@ -626,7 +646,7 @@ const camPos=new THREE.Vector3();let camInit=false;
 function updateCamera(dt,t){const P=PLY;const tgt=P.pos.clone().add(new THREE.Vector3(0,P.bike?1.7:1.55,0));
   const b=S.buzz;const sway=b>1?Math.min(b,7):0;
   if(P.fp){camera.position.copy(P.pos).add(new THREE.Vector3(0,1.72,0));const look=new THREE.Vector3(-Math.sin(cy)*Math.cos(cp-0.32),Math.sin(-(cp-0.32)),-Math.cos(cy)*Math.cos(cp-0.32));camera.lookAt(camera.position.clone().add(look));}
-  else{let d=P.inside?Math.min(cd,3.4):cd;const pc_=P.inside?Math.min(cp,0.22):cp;if(P.inside){tgt.x+=-Math.sin(cy)*1.2;tgt.z+=-Math.cos(cy)*1.2;tgt.y=1.45;}const want=new THREE.Vector3(Math.sin(cy)*Math.cos(pc_)*d,Math.sin(pc_)*d,Math.cos(cy)*Math.cos(pc_)*d).add(tgt);
+  else{let d=P.inside?Math.min(cd,3.4):cd+(P.swing?4:0)+(P.bike?1:0);const pc_=P.inside?Math.min(cp,0.22):cp;if(P.inside){tgt.x+=-Math.sin(cy)*1.2;tgt.z+=-Math.cos(cy)*1.2;tgt.y=1.45;}const want=new THREE.Vector3(Math.sin(cy)*Math.cos(pc_)*d,Math.sin(pc_)*d,Math.cos(cy)*Math.cos(pc_)*d).add(tgt);
     if(P.inside&&GAME.roomClampCam)GAME.roomClampCam(want);else{const dir=want.clone().sub(tgt);const len=dir.length();dir.multiplyScalar(1/len);let ok=len;const q=new THREE.Vector3();for(let s=0.6;s<len;s+=0.4){q.copy(tgt).addScaledVector(dir,s);let blocked=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){blocked=true;break;}}if(blocked){ok=Math.max(0.8,s-0.4);break;}}if(ok<len)want.copy(tgt).addScaledVector(dir,ok);}if(want.y<0.4)want.y=0.4;
     if(!camInit){camPos.copy(want);camInit=true;}const closer=camPos.distanceTo(tgt)>want.distanceTo(tgt)+0.3;camPos.lerp(want,closer?1:Math.min(1,10*dt));camera.position.copy(camPos);camera.lookAt(tgt);}
   if(sway){camera.rotation.z+=Math.sin(t*0.9)*0.012*sway;camera.position.y+=Math.sin(t*1.3)*0.04*sway;}}
@@ -767,7 +787,7 @@ function nextMission(silent){for(let i=1;i<=M.length;i++){const j=(S.cur+i)%M.le
 G.actions.KeyJ=()=>nextMission(false);
 if(S.done[M[S.cur]?.[0]])nextMission(true);
 const arrowG=$('arrg');G.pointArrow=(x,z)=>{const dx=x-P.pos.x,dz=z-P.pos.z;const ang=Math.atan2(dx,-dz)-(-G.cam.cy);$('arrow').style.display='';arrowG.setAttribute('transform','rotate('+(ang*180/Math.PI)+' 22 22)');return Math.hypot(dx,dz);};
-G.hooks.push(()=>{if(G.gig&&G.gig.on){G.gigHud();return;}const m=M[S.cur];const box=$('mission'),ar=$('arrow');if(!m||S.cur<0){box.style.display='none';ar.style.display='none';return;}
+G.hooks.push(()=>{if(G.gig&&G.gig.on){G.gigHud();return;}if(G.wp){const w=G.wp;$('mission').style.display='';$('mt').textContent='Waypoint';$('mdsc').textContent=w.n;if(P.inside){$('mdist').textContent='';$('arrow').style.display='none';return;}const d=G.pointArrow(w.x,w.z);$('mdist').textContent=Math.round(d)+' m';if(d<7){G.wp=null;toast('You made it: '+w.n);}return;}const m=M[S.cur];const box=$('mission'),ar=$('arrow');if(!m||S.cur<0){box.style.display='none';ar.style.display='none';return;}
   box.style.display='';$('mt').textContent=m[1];$('mdsc').textContent=m[2];
   const tgt=m[3]&&PL[m[3]];if(tgt&&!P.inside){const dx=tgt.x-P.pos.x,dz=tgt.z-P.pos.z,d=Math.hypot(dx,dz);$('mdist').textContent=d<6?'You\'re here':Math.round(d)+' m · '+tgt.n;
     const ang=Math.atan2(dx,-dz)-(-G.cam.cy);ar.style.display='';arrowG.setAttribute('transform','rotate('+(ang*180/Math.PI)+' 22 22)');}
@@ -917,8 +937,8 @@ const iBody=mkI(bodyG),iLeg=mkI(legG),iHead=mkI(headG);
 const SHC=[0x990000,0xffcc00,0xf2f2f2,0x1d1d1f,0x9b9b9b,0x1f2d4d,0x990000,0x6b8e5a,0xd77a9b],PAC=[0x2e4a72,0xb59f7a,0x202020,0x7c7c7c,0x3b3b3b],SKC=[0xf1d1b5,0xe0b18e,0xc68c5e,0x8d5a3b,0x5a3a26];
 for(let i=0;i<NPCN;i++){const pa=paths[(i*7919)%paths.length];npcs.push({pa,s:Math.random()*pa.L,d:Math.random()<0.5?1:-1,sp:1+Math.random()*0.6,off:(Math.random()-0.5)*1.4,x:0,z:0,y:0,yaw:0,pause:0});
   iBody.setColorAt(i,new THREE.Color(SHC[i%SHC.length]));iLeg.setColorAt(i,new THREE.Color(PAC[i%PAC.length]));iHead.setColorAt(i,new THREE.Color(SKC[(i*3)%SKC.length]));}
-const dm=new THREE.Object3D();
-G.hooks.push((dt,t)=>{const wet=G.wx&&G.wx.rain>0.05;const night=G.hour()<6||G.hour()>23;const vis=P.inside?0:(night?Math.floor(NPCN*0.25):wet?Math.floor(NPCN*0.5):NPCN);
+const dm=new THREE.Object3D();G.npcs=npcs;G.npcVis=()=>0;
+G.hooks.push((dt,t)=>{const wet=G.wx&&G.wx.rain>0.05;const night=G.hour()<6||G.hour()>23;const cf=G.crowdFactor?G.crowdFactor():1;const vis=P.inside?0:Math.floor(NPCN*Math.min(1,(night?0.25:wet?0.5:1)*cf));
   for(let i=0;i<NPCN;i++){const n=npcs[i];if(i>=vis){dm.position.set(0,-50,0);dm.updateMatrix();iBody.setMatrixAt(i,dm.matrix);iLeg.setMatrixAt(i,dm.matrix);iHead.setMatrixAt(i,dm.matrix);continue;}
     const dP=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);let near=dP<2.2;let flee=1;
     if(S.stinky&&dP<16){near=false;n.pause=0;const c0=n.pa.cum;let kk=1;while(kk<c0.length-1&&c0[kk]<n.s)kk++;const a0=n.pa.p[kk-1],b0=n.pa.p[kk];const fwd=(b0[0]-a0[0])*(n.x-P.pos.x)+(b0[1]-a0[1])*(n.z-P.pos.z);n.d=fwd>=0?1:-1;flee=3.2;if(!n.yelled&&dP<9){n.yelled=1;if(Math.random()<0.15)G.toast(['"WHAT is that smell?"','"Bro. BRO. Go home."','"Somebody call DPS, I think something died."'][i%3]);}}else n.yelled=0;
@@ -929,7 +949,7 @@ G.hooks.push((dt,t)=>{const wet=G.wx&&G.wx.rain>0.05;const night=G.hour()<6||G.h
     if(near)n.yaw=Math.atan2(P.pos.x-n.x,P.pos.z-n.z);
     const bob=n.pause>0||near?0:Math.abs(Math.sin(t*n.sp*5+i))*0.05;
     dm.position.set(n.x,bob,n.z);dm.rotation.set(0,n.yaw,0);dm.updateMatrix();iBody.setMatrixAt(i,dm.matrix);iLeg.setMatrixAt(i,dm.matrix);iHead.setMatrixAt(i,dm.matrix);}
-  iBody.instanceMatrix.needsUpdate=iLeg.instanceMatrix.needsUpdate=iHead.instanceMatrix.needsUpdate=true;});
+  G.npcVisN=vis;iBody.instanceMatrix.needsUpdate=iLeg.instanceMatrix.needsUpdate=iHead.instanceMatrix.needsUpdate=true;});
 const CHAT=["Fight On!","Leavey at 2am is a lifestyle.","Did you see Traveler gallop after that touchdown?","I've been in the Dulce line since 8.","Conquest is stuck in my head again.","Beat the Bruins.","Protect Tommy this week. UCLA's been sniffing around.","My Marshall group project is due at 11:59.","Trojan Family, baby.","Viterbi kids never sleep.","Rock's after this?","Who's going to the Row tonight?","Have you seen the Heismans in Heritage Hall? Eight of them.","The Spirit of Troy is rehearsing, you can hear it from Doheny.","Trader Joe's line is wrapping around the Village again.","I swear Trousdale gets longer every semester.","Big Ten travel is no joke. We're flying to Jersey next week.","I'm on the E Line to DTLA later.","Sign up for my club? We have free boba."];
 G.npcNear=()=>{if(P.inside)return null;let best=null,bd=2.3;for(let i=0;i<NPCN;i++){const n=npcs[i];const d=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);if(d<bd){bd=d;best=n;}}if(!best)return null;
   return{label:()=>'Talk to a Trojan',fn:()=>{const wet=G.wx&&G.wx.rain>0.05,h=G.hour();let line=CHAT[Math.floor(Math.random()*CHAT.length)];if(wet&&Math.random()<0.5)line="It's raining. In LA. Classes should be cancelled.";else if((h>=22||h<4)&&Math.random()<0.5)line='Are you going to Sigma Chi tonight? I heard the password is something about gold.';
@@ -1586,6 +1606,176 @@ G.readyQ.push(()=>{const pts=[];const camp=G.campusPolys;for(const r of W.roadPo
   const ims=[[pole,new THREE.MeshLambertMaterial({color:0x1d1d1d})],[head,headM],[ban,new THREE.MeshLambertMaterial({map:banT,side:THREE.DoubleSide})]].map(([g,m])=>{const im=new THREE.InstancedMesh(g,m,N);im.castShadow=true;scene.add(im);return im;});
   const d=new THREE.Object3D();for(let i=0;i<N;i++){d.position.set(pts[i][0],0,pts[i][1]);d.rotation.set(0,pts[i][2],0);d.updateMatrix();ims.forEach(im=>im.setMatrixAt(i,d.matrix));}
   G.hooks.push(()=>{const h=G.hour();headM.emissiveIntensity=(h<6.6||h>17)?1:0;});});
+}
+
+{
+'use strict';
+/* College life: classes & GPA, hangovers, DPS / Campus Cruiser, crowd surges, umbrellas, Saturday tailgates, friendships */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;
+const day=()=>Math.floor(S.gt/1440),dow=()=>new Date(S.gt*60000).getUTCDay(),mod=()=>G.minOfDay();
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+/* ---------- academics ---------- */
+const CLASSES=[{id:'fin',name:'Corporate Finance',days:[1,3],start:600,dur:80,place:'jff'},{id:'law',name:'Business Law',days:[2,4],start:840,dur:80,place:'popovich'},{id:'stats',name:'Business Statistics',days:[5],start:540,dur:110,place:'jff'}];
+S.acad=Object.assign({att:0,miss:0,log:{}},S.acad||{});
+const A=S.acad;
+function gpa(){const rate=(A.att+7)/(A.att+A.miss+8);return clamp(3.05+(rate-0.75)*1.8+Math.min(S.know,40)*0.012,1.8,4.0);}
+G.gpa=gpa;
+function current(){const d=dow(),m=mod();return CLASSES.find(c=>c.days.includes(d)&&m>=c.start-10&&m<=c.start+c.dur);}
+function next(){for(let k=0;k<8;k++){const d=(dow()+k)%7;for(const c of CLASSES.slice().sort((a,b)=>a.start-b.start)){if(!c.days.includes(d))continue;if(k===0&&mod()>c.start+c.dur)continue;return{c,k};}}return null;}
+let prevGt=S.gt;
+G.hooks.push(()=>{const dd=day(),m=mod(),d=dow();const p0=prevGt,p1=S.gt;prevGt=p1;
+  for(const c of CLASSES){if(!c.days.includes(d))continue;const key=c.id+dd;const s0=dd*1440+c.start,e0=s0+c.dur;
+    if(m>=c.start-20&&m<c.start-5&&!A.log[key+'r']){A.log[key+'r']=1;G.text&&G.text('USC Calendar',c.name+' starts at '+G.fmtTime(c.start)+' in '+PL[c.place].n+'.');}
+    if(p0<e0&&p1>=e0&&p1-p0<1440&&!A.log[key]){A.log[key]='miss';A.miss++;toast((p1-p0>60?'You slept through ':'You missed ')+c.name+'. That\'s going on the participation grade.');}}
+  $('gpa').textContent=gpa().toFixed(2);$('bst').style.width=Math.round((P.stam??1)*100)+'%';
+  const n=next(),el=$('nextcls');if(n&&!P.inside){el.style.display='';const c=n.c;el.textContent=(current()===c?'NOW: ':'Next class: ')+c.name+' · '+(n.k===0?'today':n.k===1?'tomorrow':DN[(dow()+n.k)%7])+' '+G.fmtTime(c.start)+' · '+PL[c.place].n;}else el.style.display='none';
+  for(const k in A.log)if(+k.replace(/\D/g,'')<dd-8)delete A.log[k];});
+const oldLecture=G.lecture;
+G.lecture=p=>{const c=current();const here=c&&(c.place===p.id||(c.place==='jff'&&p.id==='jff'));
+  if(here){const key=c.id+day();if(A.log[key]){toast('You already went to '+c.name+' today.');return;}
+    dlg(c.name,PL[c.place].n+' · '+G.fmtTime(c.start),`<p>${esc(pickLecture(c))}</p>`,[{t:'Take a seat ('+c.dur+' min)',gold:true,fn:()=>{const late=Math.max(0,mod()-c.start);A.log[key]='att';A.att++;G.advance(Math.max(10,c.start+c.dur-mod()));S.energy=Math.max(0,S.energy-10-(S.hangover?8:0));S.know+=S.hangover?1:2;G.complete('marshall');
+      toast(late>10?'You slid in '+Math.round(late)+' min late. The professor noticed.':S.hangover?'You survived lecture. Barely. Knowledge +1.':'Good class. Knowledge +2.');}},{t:'Skip it',alt:true}]);return;}
+  oldLecture(p);};
+function pickLecture(c){const L={fin:['Today: weighted average cost of capital. Somebody asks if WACC is a TikTok trend.','Cold call on a leveraged buyout case. The debt schedule has three tranches.'],law:['Contract formation: offer, acceptance, consideration. The professor uses a Dulce order as the example.','Agency law. Your professor tells the same story about a lawyer who fell asleep in a deposition.'],stats:['Regression day. Someone discovers R-squared and won\'t stop saying it.','Hypothesis testing. Your p-value is less than your patience.']};return L[c.id][day()%2];}
+// make Popovich & JFF hotspots useful during class even from outside
+const prevAct=G.placeAct;G.placeAct=p=>{const c=current();if(c&&p.id===c.place&&p.id!=='jff'){G.lecture(p);return;}prevAct(p);};
+// inside Marshall, the lecture hall hotspot also routes through the schedule (it calls G.lecture already)
+
+/* ---------- hangovers ---------- */
+let lastBuzz=S.buzz,lastGt=S.gt;
+G.hooks.push(()=>{const jumped=S.gt-lastGt>240;if(jumped&&lastBuzz>=3.2&&S.buzz<0.5){S.hangover=S.gt+360;setTimeout(()=>{toast('Hangover. Your head is a subwoofer.','big');},600);}
+  if(S.hangover&&S.gt>S.hangover){S.hangover=0;toast('The hangover finally lifts.');}
+  if(S.hangover){S.energy=Math.min(S.energy,62);}lastBuzz=S.buzz;lastGt=S.gt;});
+const oldPost=G.post;G.post=(dt,t)=>{if(S.hangover&&S.buzz<1.2){const save=S.buzz;S.buzz=1.75;oldPost(dt,t);S.buzz=save;}else oldPost(dt,t);};
+// water / food / coffee ease hangovers
+const oldCoffee=G.coffee;G.coffee=n=>{oldCoffee(n);if(S.hangover){S.hangover-=90;toast('Coffee takes the edge off the hangover.');}};
+
+/* ---------- DPS & Campus Cruiser ---------- */
+let dpsT=0;
+G.hooks.push(dt=>{const h=G.hour();const night=h>=22||h<5;if(P.inside||!night||S.buzz<4.5||S.dpsNight===day()){dpsT=0;return;}dpsT+=dt;
+  if(dpsT>10){S.dpsNight=day();dpsT=0;G.sfx('err');
+    dlg('USC Department of Public Safety','Yellow jacket, flashlight',`<div class="who"><div class="av">DPS</div><q>Hey, you doing okay tonight? You're walking a little sideways. Where do you live?</q></div>`,[
+      {t:'"McCarthy Honors, in the Village."',fn:()=>cruiser('DPS calls you a Campus Cruiser.')},
+      {t:'"I\'m good, officer. Just heading home."',fn:()=>{if(S.buzz>=5.5)return cruiser('The officer is not convinced. They call you a Campus Cruiser anyway.');toast('"Alright. Drink some water. Fight On."');S.buzz=Math.max(0,S.buzz-0.3);}},
+      {t:'Run',alt:true,fn:()=>{toast('You trip over a curb on Trousdale. The officer helps you up and calls you a Campus Cruiser.');G.addSpirit(-2);cruiser('');}}]);}});
+function cruiser(msg){if(msg)toast(msg);G.fade(()=>{G.advance(20);G.teleport(PL.home);S.buzz=Math.max(0,S.buzz-0.5);toast('Campus Cruiser dropped you at McCarthy Honors. Free, and nobody judged you.');});}
+G.cruiser=cruiser;
+
+/* ---------- crowd surges between classes ---------- */
+G.crowdFactor=()=>{const m=mod()%60,h=G.hour(),d=dow();if(d===0||d===6)return h>=11&&h<18?0.65:0.4;if(h<7||h>21)return 0.5;return(m>=50||m<10)?1:0.6;};
+
+/* ---------- umbrellas in the rain ---------- */
+G.readyQ.push(()=>{const npcs=G.npcs||[];const N=npcs.length;if(!N)return;const ug=new THREE.ConeGeometry(0.62,0.32,10,1,true);ug.translate(0,2.12,0);
+  const um=new THREE.InstancedMesh(ug,new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),N);const UC=[0x990000,0xffcc00,0x1d1d1f,0x2b4a7a,0x6b8e5a,0xd77a9b];for(let i=0;i<N;i++)um.setColorAt(i,new THREE.Color(UC[i%UC.length]));um.frustumCulled=false;scene.add(um);
+  const d=new THREE.Object3D();G.hooks.push(()=>{const wet=G.wx&&G.wx.rain>0.05&&!P.inside;um.visible=wet;if(!wet)return;const vis=G.npcVisN||0;
+    for(let i=0;i<N;i++){const n=npcs[i];d.position.set(i<vis&&i%5!==0?n.x:0,i<vis&&i%5!==0?0:-50,i<vis&&i%5!==0?n.z:0);d.updateMatrix();um.setMatrixAt(i,d.matrix);}um.instanceMatrix.needsUpdate=true;});});
+
+/* ---------- Saturday game-day tailgates ---------- */
+G.readyQ.push(()=>{const col=W.lm&&W.lm.colCenter;if(!col)return;const spots=[];for(let a=0;a<Math.PI*2&&spots.length<26;a+=0.21){for(const r of[230,255]){const x=col[0]+Math.cos(a)*r,z=col[1]+Math.sin(a)*r*0.85;if(z<250)continue;if(W.nearBld(x,z).some(j=>W.pip(x,z,W.bld[j].p)))continue;spots.push([x,z,a]);}}
+  const g=new THREE.Group();scene.add(g);const can=[new THREE.MeshLambertMaterial({color:0x990000}),new THREE.MeshLambertMaterial({color:0xffcc00})],leg=new THREE.MeshLambertMaterial({color:0x888888});
+  spots.forEach(([x,z,a],i)=>{const t=new THREE.Group();t.position.set(x,0,z);t.rotation.y=a;const top=new THREE.Mesh(new THREE.ConeGeometry(2.4,0.9,4),can[i%2]);top.rotation.y=Math.PI/4;top.position.y=2.75;t.add(top);
+    [[-1.6,-1.6],[1.6,-1.6],[1.6,1.6],[-1.6,1.6]].forEach(([u,v])=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,2.4,5),leg);l.position.set(u,1.2,v);t.add(l);});
+    const tb=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.75,0.7),new THREE.MeshLambertMaterial({color:0xeeeeee}));tb.position.y=0.38;t.add(tb);const gr=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.3,0.9,10),new THREE.MeshLambertMaterial({color:0x222222}));gr.position.set(2.2,0.45,0);t.add(gr);
+    for(let k=0;k<3;k++){const c=G.makeChar({skin:(i+k)%5,hair:(i*2+k)%6,hs:k%4,shirt:(i+k)%2,pants:(k+i)%5,hat:(i+k)%4===0?1:0,build:k%3});c.g.position.set(-1.2+k*1.2,0,1.5+(k%2)*0.6);c.g.rotation.y=Math.PI+(k-1)*0.4;t.add(c.g);c.rArm.rotation.x=-1.2;}
+    g.add(t);});
+  const hot={x:spots[0]?spots[0][0]:0,z:spots[0]?spots[0][1]+2:0,r:4,label:()=>'Join the tailgate',fn:()=>{const of=S.char.age>=21;dlg('Tailgate','Exposition Park · game day',`<p>Carne asada on the grill, cornhole, and a speaker playing the Spirit of Troy. A stranger hands you a plate.</p>`,[{t:'Eat (free)',fn:()=>{S.hunger=Math.min(100,S.hunger+40);G.advance(20);toast('Best carne asada of your life. Trojan Family.');}},{t:'Have a beer',dis:!of,fn:()=>G.drink(1,'tailgate beer')},{t:'Play cornhole (20 min)',fn:()=>{G.advance(20);G.addSpirit(2);toast(Math.random()<0.5?'Four-bagger. The tent goes silent, then erupts.':'Your partner carried you.');}},{t:'Lead a Fight On chant',fn:()=>{G.addSpirit(3);G.sfx('cheer');toast('Three tents join in. FIGHT ON.');}},{t:'Leave',alt:true}]);}};
+  G.hotspots.push(hot);
+  G.hooks.push(()=>{const on=dow()===6&&G.hour()>=9&&G.hour()<19;g.visible=on&&!P.inside;hot.r=on?4:0;});});
+
+/* ---------- friendships ---------- */
+S.rel=Object.assign({auggie:0,palms:0,tyler:0},S.rel||{});
+G.befriend=(who,n,why)=>{S.rel[who]=(S.rel[who]||0)+n;if(why)toast(why);};
+// Auggie remembers you
+if(G.rooms&&G.rooms.rocks){const r=G.rooms.rocks;const oe=r.onEnter;r.onEnter=()=>{oe&&oe();if(S.rel.auggie>=2)setTimeout(()=>G.bubble(r.aug,S.rel.auggie>=5?'MY GUY!!! Everybody, this is my guy!':'Ayyy, it\'s you!'),900);};}
+let augD=null;G.hooks.push(()=>{const a=G.rooms&&G.rooms.rocks&&G.rooms.rocks.aug;if(!a)return;if(augD!==null&&a.drunk!==augD){G.befriend('auggie',a.drunk<augD?2:1);}augD=a.drunk;});
+G.hooks.push(()=>{if(G.S.sigNight===day()&&!S.relTyler){S.relTyler=day();S.rel.tyler++;}if(S.relTyler&&S.relTyler!==day()&&G.S.sigNight!==day())S.relTyler=0;});
+}
+
+{
+'use strict';
+/* People: named crowd NPCs with real conversations, plus a fixed cast around campus */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const NAMES=['Jake','Priya','Marcus','Sofia','Ethan','Maya','Daniel','Ava','Kenji','Isabella','Omar','Chloe','Ryan','Leila','Noah','Grace','Diego','Hannah','Jordan','Zoe','Arjun','Camila','Luke','Nia','Ben','Mei','Sam','Riley','Andre','Elena'];
+const YEARS=['freshman','sophomore','junior','senior','grad student'];
+const MAJORS=['business at Marshall','computer science at Viterbi','communication at Annenberg','film production at SCA','music at Thornton','biology in Dornsife','economics in Dornsife','architecture','public policy at Price','game design','journalism at Annenberg','mechanical engineering at Viterbi'];
+const FOOD=['dulce','tcc','ministry','village_sb','tj','evk','parkside'];
+S.friends=S.friends||[];
+G.setWaypoint=(p)=>{G.wp={x:p.x,z:p.z,n:p.n};toast('Waypoint set: '+p.n);};
+function persona(i){return{name:NAMES[(i*7)%NAMES.length],year:YEARS[(i*3)%YEARS.length],major:MAJORS[(i*5)%MAJORS.length],mood:(i*11)%4};}
+function smalltalk(pn){const h=G.hour(),d=new Date(S.gt*60000).getUTCDay(),wet=G.wx&&G.wx.rain>0.05;const L=[];
+  if(wet)L.push("I don't own a raincoat. Nobody in LA owns a raincoat.");
+  if(h<10)L.push("I need coffee. Ministry or Dulce, I'm not picky right now.");
+  if(h>=11&&h<14)L.push("Trying to find a seat at TCC is a full-contact sport.");
+  if(h>=21||h<3)L.push(d===5||d===6||d===4?"You going to the Row tonight? Sigma Chi's supposed to be packed.":"Leavey's going to be a zoo tonight. Midterms.");
+  if(d===6)L.push("Game day! The tailgates by the Coliseum have been going since 9.");
+  if(pn.major.includes('Marshall'))L.push("My finance professor cold-called me on WACC. I said 'it depends.' He said 'on what.' I left.");
+  if(pn.major.includes('Viterbi'))L.push("Debugging since 6am. The bug was a missing semicolon. I'm fine.");
+  if(pn.major.includes('SCA'))L.push("I'm shooting a short film on Trousdale this weekend. Want to be an extra? It pays in pizza.");
+  if(pn.major.includes('Thornton'))L.push("Practice rooms are booked till midnight. I've been playing scales in a stairwell.");
+  if(pn.major.includes('Annenberg'))L.push("I have a podcast now. Everyone at Annenberg has a podcast now.");
+  L.push("Fight On.","Did you see Traveler at the last game? That horse has more followers than me.","Beat the Bruins, obviously.");
+  return pick(L);}
+G.readyQ.push(()=>{G.npcNear=()=>{if(P.inside)return null;const npcs=G.npcs||[];const vis=G.npcVisN||0;let best=-1,bd=2.4;for(let i=0;i<vis;i++){const n=npcs[i];const d=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);if(d<bd){bd=d;best=i;}}if(best<0)return null;
+  const pn=persona(best);return{label:()=>'Talk to '+pn.name,fn:()=>talk(best,pn)};};});
+function talk(i,pn){if(S.stinky){dlg(pn.name,'',`<div class="who"><div class="av">${esc(pn.name[0])}</div><q>Please don't come any closer. I'm begging you.</q></div>`,[{t:'Fair.',alt:true}]);return;}
+  const known=S.friends.includes(pn.name+i);
+  dlg(pn.name,pn.year+' · '+pn.major,`<div class="who"><div class="av">${esc(pn.name[0])}</div><q>${esc(known?pick(['Hey! Good to see you again.','There they are!','Oh hey, friend.']):pick(["Hey, what's up?","Hi! Do I know you from somewhere?","Sup.","Oh, hey."]))}</q></div>`,[
+   {t:'"How\'s it going?"',fn:()=>{G.addSpirit(0.3);say(i,pn,smalltalk(pn));return'keep';}},
+   {t:'"Where should I eat?"',fn:()=>{const p=PL[pick(FOOD)];G.setWaypoint(p);say(i,pn,pick(['Honestly? ','Trust me: ','Okay, controversial, but ']) +p.n+'. '+pick(['Go now before the line.','Get the thing everyone gets.','You won\'t regret it.']));return'keep';}},
+   {t:'"Anything going on tonight?"',fn:()=>{const d=new Date(S.gt*60000).getUTCDay(),h=G.hour();const t=d===6&&h<19?"Tailgates by the Coliseum, all day. Free food if you're friendly.":h<21?"Sigma Chi's having people over at 9. Somebody at Rock's knows the password, apparently.":"It's already going! The Row is loud. Rock's is open till 2.";say(i,pn,t);return'keep';}},
+   {t:'Toss the football around (10 min)',fn:()=>{G.advance(10);G.addSpirit(1);const r=Math.random();say(i,pn,r<0.4?'Nice spiral!':r<0.8?'I caught that. Barely.':'…Sorry about your face.');return'keep';}},
+   {t:known?'"See you around."':'Swap numbers',fn:()=>{if(!known){S.friends.push(pn.name+i);G.addSpirit(1);toast(pn.name+' added to your contacts.');setTimeout(()=>G.text&&G.text(pn.name,pick(['hey it\'s '+pn.name+' from Trousdale!','this is '+pn.name+'. Fight On lol','saved u in my phone as "Trousdale person"'])),20000);}}},
+   {t:'Bye',alt:true}]);}
+function say(i,pn,line){dlg(pn.name,pn.year+' · '+pn.major,`<div class="who"><div class="av">${esc(pn.name[0])}</div><q>${esc(line)}</q></div>`,[{t:'Keep talking',fn:()=>{talk(i,pn);return'keep';}},{t:'Bye',alt:true}]);}
+
+/* ---------- fixed cast ---------- */
+function freeSpot(x,z,r=6){for(let k=0;k<40;k++){const a=k*2.4,d=k*0.4;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!W.nearBld(px,pz).some(j=>W.pip(px,pz,W.bld[j].p)||Math.hypot(px-(W.bld[j].bb[0]+W.bld[j].bb[2])/2,pz-(W.bld[j].bb[1]+W.bld[j].bb[3])/2)<1))return[px,pz];}return[x,z];}
+const cast=[];
+function actor(o,x,z,yaw,label){const c=G.makeChar(o);c.g.position.set(x,0,z);c.g.rotation.y=yaw;scene.add(c.g);const a={c,g:c.g,x,z,yaw,ph:Math.random()*6};if(label){const s=W.label(label,x,2.6,z,{max:45,k:0.7,fg:'#ffcc00'});scene.remove(s);c.g.add(s);s.position.set(0,2.5,0);}cast.push(a);return a;}
+function hot(a,r,label,fn){G.hotspots.push({r,pos:()=>[a.g.position.x,a.g.position.z],label,fn});}
+G.readyQ.push(()=>{
+  // Tour guide walking backwards, with a group
+  const tg=actor({shirtC:'#990000',pantsC:'#b59f7a',skin:2,hair:1,hs:1,hat:0},0,14,0,'Campus tour');tg.tour=true;tg.ang=0;const grp=[];
+  for(let k=0;k<7;k++)grp.push(actor({skin:k%5,hair:(k*2)%6,hs:k%4,shirt:(k+2)%6,pants:k%5,hat:k===3?2:0,build:k%3},0,0,0));
+  const FACTS=["USC was founded in 1880, with 53 students and 10 teachers.","Tommy Trojan, officially the Trojan Shrine, was dedicated in 1930.","Bovard Auditorium opened in 1921. That tower is the one on every brochure.","Doheny Memorial Library opened in 1932. Look up when you go in.","The Coliseum hosted the Summer Olympics in 1932 and 1984.","Traveler, the white horse, has been leading the Trojans onto the field since 1961.","USC Village opened in 2017. Yes, it looks like Hogwarts on purpose.","USC joined the Big Ten in 2024. Our football team now flies to New Jersey.","Fun fact: I walk backwards for a living. Please do not trip me."];
+  hot(tg,2.6,()=>'Join the campus tour',()=>{dlg('Campus tour','Your guide is walking backwards',`<div class="who"><div class="av">T</div><q>${esc(pick(FACTS))}</q></div>`,[{t:'Another fact',fn:()=>{G.addSpirit(0.5);G.actions.KeyE&&0;dlg('Campus tour','Still walking backwards',`<div class="who"><div class="av">T</div><q>${esc(pick(FACTS))}</q></div>`,[{t:'Thanks!'}]);return'keep';}},{t:'"Is it true you never trip?"',fn:()=>{toast('"Never. Well. Once. Near Traveler. We don\'t talk about it."');}},{t:'Leave the tour',alt:true}]);});
+  G.hooks.push((dt,t)=>{if(P.inside)return;tg.ang+=dt*0.05;const R=16;const x=Math.cos(tg.ang)*R,z=Math.sin(tg.ang)*R+6;tg.g.position.set(x,0,z);const fx=-Math.sin(tg.ang),fz=Math.cos(tg.ang);tg.g.rotation.y=Math.atan2(-fx,-fz);tg.ph+=dt*5;G.animChar(tg.c,-tg.ph,0.6);
+    grp.forEach((a,k)=>{const b=tg.ang+0.12+(k%3)*0.03;const rr=R+((k%2)?1.6:-1.6)+(k>3?1:0);a.g.position.set(Math.cos(b+0.08*Math.floor(k/2))*rr,0,Math.sin(b+0.08*Math.floor(k/2))*rr+6);a.g.rotation.y=Math.atan2(x-a.g.position.x,z-a.g.position.z);a.ph+=dt*4;G.animChar(a.c,a.ph,0.5);});});
+  // Fruit cart near the Village
+  const fs=freeSpot(PL.village_sb.x+8,PL.village_sb.z+6);const fv=actor({shirtC:'#f2f2f2',pantsC:'#2e4a72',skin:3,hair:0,hat:1},fs[0],fs[1],Math.PI,'Fruit cart');
+  const cart=new THREE.Group();cart.position.set(fs[0],0,fs[1]+1.2);const umb=new THREE.Mesh(new THREE.ConeGeometry(1.4,0.5,12),new THREE.MeshLambertMaterial({color:0xff7a2a}));umb.position.y=2.4;cart.add(umb);const bx=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.9,0.8),new THREE.MeshLambertMaterial({color:0xdedede}));bx.position.y=0.65;cart.add(bx);
+  [0xffb347,0x7fc65a,0xff6b6b,0xffe066].forEach((c,k)=>{const fr=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.12,0.5),new THREE.MeshLambertMaterial({color:c}));fr.position.set(-0.55+k*0.37,1.16,0);cart.add(fr);});scene.add(cart);
+  hot(fv,2.6,()=>'Buy from the fruit cart',()=>dlg('Fruit cart','Cash only (in-game prices)',`<p>Mango, watermelon, cucumber, jicama, pineapple. Chili-lime salt and a squeeze of lime.</p>`,[{t:'Fruit cup with chili-lime',pr:'$7',fn:()=>{if(G.pay(7,'fruit cup')){S.hunger=Math.min(100,S.hunger+22);S.energy=Math.min(100,S.energy+5);toast('Elite. The chili-lime salt is non-negotiable.');}}},{t:'Mango on a stick',pr:'$6',fn:()=>{if(G.pay(6,'mango on a stick')){S.hunger=Math.min(100,S.hunger+15);toast('Cut like a flower. Art.');}}},{t:'Leave',alt:true}]));
+  // Club tables on Trousdale
+  const CLUBS=[['Pre-Law Society','"LSAT study group Tuesdays. Free snacks if you can define consideration."','pre-law'],['Hackathon Club','"We\'re building an app that tells you how long the Dulce line is."','hack'],['Spikeball Club','"No tryouts. Just vibes and minor injuries."','spike'],['Student Investment Fund','"We pitch stocks every Thursday. Bring a DCF or bring snacks."','fund']];
+  CLUBS.forEach((c,k)=>{const sp=freeSpot(30+k*7,-26-k*12);const a=actor({skin:(k*2)%5,hair:k%6,hs:(k+1)%4,shirt:k%2?0:1,pants:k%5},sp[0],sp[1],-0.6,c[0]);
+    const tb=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.75,0.8),new THREE.MeshLambertMaterial({color:0x2b2b2b}));tb.position.set(sp[0]+Math.sin(-0.6)*1,0.38,sp[1]+Math.cos(-0.6)*1);tb.rotation.y=-0.6;scene.add(tb);
+    const ban=new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.45),new THREE.MeshBasicMaterial({map:W.textTex([c[0]],{w:512,h:128,size:44,fg:'#ffcc00',bg:'#990000',font:'Oswald'})}));ban.position.set(tb.position.x+Math.sin(-0.6)*0.42,0.55,tb.position.z+Math.cos(-0.6)*0.42);ban.rotation.y=-0.6;scene.add(ban);
+    hot(a,2.6,()=>'Visit the '+c[0]+' table',()=>{const joined=(S.clubs||[]).includes(c[2]);dlg(c[0],'Club table on Trousdale',`<div class="who"><div class="av">${esc(c[0][0])}</div><q>${esc(c[1])}</q></div>`,[{t:joined?'Already a member':'Sign up',dis:joined,fn:()=>{S.clubs=(S.clubs||[]).concat(c[2]);G.addSpirit(2);toast('You joined '+c[0]+'. Expect 40 emails.');setTimeout(()=>G.text&&G.text(c[0],'Welcome! First meeting this week. Bring a friend (or snacks).'),15000);}},{t:'Take a free sticker',fn:()=>{G.addSpirit(0.5);toast('Sticker acquired. Laptop real estate: shrinking.');}},{t:'Keep walking',alt:true}]);});});
+  // DPS officer near the Village
+  const ds=freeSpot(PL.hecuba.x-10,PL.hecuba.z+8);const dps=actor({shirtC:'#f2d000',pantsC:'#1d1d1f',skin:4,hair:0,hat:1,build:2},ds[0],ds[1],0.4,'DPS');
+  hot(dps,2.6,()=>'Talk to the DPS officer',()=>dlg('USC Department of Public Safety','Yellow jacket',`<div class="who"><div class="av">DPS</div><q>${esc(pick(["Evening. If you're out late, Campus Cruiser will get you home for free. Use it.","Keep your bike locked. Even if you're 'just running into Trader Joe's.'","Stay with your friends tonight. Nobody gets left at a party.","Saw you earlier on the bike. Maybe slow down by the Village fountain."]))}</q></div>`,[{t:'"Thanks, officer."',fn:()=>G.addSpirit(0.3)},{t:'"Can I get a Campus Cruiser home?"',fn:()=>G.cruiser&&G.cruiser('The officer calls you a Campus Cruiser.')}]));
+  // Spikeball on McCarthy Quad
+  const ms=freeSpot(PL.mccarthy.x+4,PL.mccarthy.z+4);const net=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.15,16),new THREE.MeshLambertMaterial({color:0xffd21f}));net.position.set(ms[0],0.12,ms[1]);scene.add(net);
+  const sb=[];[[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]].forEach(([u,v],k)=>sb.push(actor({skin:(k*3)%5,hair:k,hs:k%4,shirt:[1,0,2,3][k],pants:k},ms[0]+u,ms[1]+v,Math.atan2(-u,-v))));
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(0.1,8,6),new THREE.MeshLambertMaterial({color:0xffd21f}));scene.add(ball);
+  G.hooks.push((dt,t)=>{const k=Math.floor(t*0.8)%4,f=(t*0.8)%1;const a=sb[k].g.position,b=sb[(k+1)%4].g.position;const mid=f<0.5?[lerp2(a.x,ms[0],f*2),lerp2(a.z,ms[1],f*2)]:[lerp2(ms[0],b.x,(f-0.5)*2),lerp2(ms[1],b.z,(f-0.5)*2)];ball.position.set(mid[0],0.2+Math.sin(f*Math.PI*2)**2*1.6,mid[1]);sb.forEach((s,i)=>{s.g.position.y=Math.abs(Math.sin(t*3+i))*0.08;});});
+  hot(sb[0],3.5,()=>'Jump into the spikeball game',()=>dlg('Spikeball','McCarthy Quad',`<p>"We need a fourth, actually a fifth, actually just get in here."</p>`,[{t:'Play (20 min)',fn:()=>{G.advance(20);S.energy-=6;G.addSpirit(2);toast(pick(['You hit a pocket shot. They\'re stunned.','You dove. You missed. Grass stains forever.','Your team won 21–17.']));}},{t:'Watch',alt:true}]));
+  // Spirit of Troy drummer near Bovard
+  const bs=freeSpot(PL.bovard.x+6,PL.bovard.z+10);const dr=actor({shirtC:'#990000',pantsC:'#1d1d1f',skin:1,hair:0,hat:2},bs[0],bs[1],2.4,'Drumline');
+  const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.32,14),new THREE.MeshLambertMaterial({color:0xf2f2f2}));drum.position.set(0,1.05,0.32);dr.g.add(drum);
+  G.hooks.push((dt,t)=>{dr.c.lArm.rotation.x=-1.2+Math.sin(t*14)*0.35;dr.c.rArm.rotation.x=-1.2-Math.sin(t*14)*0.35;});
+  hot(dr,3,()=>'Listen to the drumline',()=>{G.advance(10);G.addSpirit(2);G.sfx('fight');toast('A Spirit of Troy drummer runs a cadence. Three people start marching.');});
+  // Palms housemate on the porch
+  const ps=freeSpot(PL.palms.x+3,PL.palms.z+1);const hm=actor({skin:3,hair:0,shirt:3,pants:3,hat:1},ps[0],ps[1],Math.PI,'Housemate');
+  hot(hm,2.4,()=>'Talk to your housemate',()=>dlg('Housemate','Palms porch',`<div class="who"><div class="av">H</div><q>${esc(pick(["Door sticks, kick it.","Did you see the rent text? Friday.","Bring back Dulce and I'll love you forever.","Auggie called the house phone. We don't have a house phone."]))}</q></div>`,[{t:'"Rent\'s due Friday? Here."',pr:'$40',fn:()=>{if(G.pay(40,'rent share (utilities)')){S.rel.palms=(S.rel.palms||0)+2;toast('"Legend. You\'re the favorite roommate."');}}},{t:'Later',alt:true}]));
+});
+const lerp2=(a,b,t)=>a+(b-a)*t;
 }
 
 </script>

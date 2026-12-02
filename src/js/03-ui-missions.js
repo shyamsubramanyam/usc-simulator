@@ -48,7 +48,7 @@ function nextMission(silent){for(let i=1;i<=M.length;i++){const j=(S.cur+i)%M.le
 G.actions.KeyJ=()=>nextMission(false);
 if(S.done[M[S.cur]?.[0]])nextMission(true);
 const arrowG=$('arrg');G.pointArrow=(x,z)=>{const dx=x-P.pos.x,dz=z-P.pos.z;const ang=Math.atan2(dx,-dz)-(-G.cam.cy);$('arrow').style.display='';arrowG.setAttribute('transform','rotate('+(ang*180/Math.PI)+' 22 22)');return Math.hypot(dx,dz);};
-G.hooks.push(()=>{if(G.gig&&G.gig.on){G.gigHud();return;}const m=M[S.cur];const box=$('mission'),ar=$('arrow');if(!m||S.cur<0){box.style.display='none';ar.style.display='none';return;}
+G.hooks.push(()=>{if(G.gig&&G.gig.on){G.gigHud();return;}if(G.wp){const w=G.wp;$('mission').style.display='';$('mt').textContent='Waypoint';$('mdsc').textContent=w.n;if(P.inside){$('mdist').textContent='';$('arrow').style.display='none';return;}const d=G.pointArrow(w.x,w.z);$('mdist').textContent=Math.round(d)+' m';if(d<7){G.wp=null;toast('You made it: '+w.n);}return;}const m=M[S.cur];const box=$('mission'),ar=$('arrow');if(!m||S.cur<0){box.style.display='none';ar.style.display='none';return;}
   box.style.display='';$('mt').textContent=m[1];$('mdsc').textContent=m[2];
   const tgt=m[3]&&PL[m[3]];if(tgt&&!P.inside){const dx=tgt.x-P.pos.x,dz=tgt.z-P.pos.z,d=Math.hypot(dx,dz);$('mdist').textContent=d<6?'You\'re here':Math.round(d)+' m · '+tgt.n;
     const ang=Math.atan2(dx,-dz)-(-G.cam.cy);ar.style.display='';arrowG.setAttribute('transform','rotate('+(ang*180/Math.PI)+' 22 22)');}
@@ -198,8 +198,8 @@ const iBody=mkI(bodyG),iLeg=mkI(legG),iHead=mkI(headG);
 const SHC=[0x990000,0xffcc00,0xf2f2f2,0x1d1d1f,0x9b9b9b,0x1f2d4d,0x990000,0x6b8e5a,0xd77a9b],PAC=[0x2e4a72,0xb59f7a,0x202020,0x7c7c7c,0x3b3b3b],SKC=[0xf1d1b5,0xe0b18e,0xc68c5e,0x8d5a3b,0x5a3a26];
 for(let i=0;i<NPCN;i++){const pa=paths[(i*7919)%paths.length];npcs.push({pa,s:Math.random()*pa.L,d:Math.random()<0.5?1:-1,sp:1+Math.random()*0.6,off:(Math.random()-0.5)*1.4,x:0,z:0,y:0,yaw:0,pause:0});
   iBody.setColorAt(i,new THREE.Color(SHC[i%SHC.length]));iLeg.setColorAt(i,new THREE.Color(PAC[i%PAC.length]));iHead.setColorAt(i,new THREE.Color(SKC[(i*3)%SKC.length]));}
-const dm=new THREE.Object3D();
-G.hooks.push((dt,t)=>{const wet=G.wx&&G.wx.rain>0.05;const night=G.hour()<6||G.hour()>23;const vis=P.inside?0:(night?Math.floor(NPCN*0.25):wet?Math.floor(NPCN*0.5):NPCN);
+const dm=new THREE.Object3D();G.npcs=npcs;G.npcVis=()=>0;
+G.hooks.push((dt,t)=>{const wet=G.wx&&G.wx.rain>0.05;const night=G.hour()<6||G.hour()>23;const cf=G.crowdFactor?G.crowdFactor():1;const vis=P.inside?0:Math.floor(NPCN*Math.min(1,(night?0.25:wet?0.5:1)*cf));
   for(let i=0;i<NPCN;i++){const n=npcs[i];if(i>=vis){dm.position.set(0,-50,0);dm.updateMatrix();iBody.setMatrixAt(i,dm.matrix);iLeg.setMatrixAt(i,dm.matrix);iHead.setMatrixAt(i,dm.matrix);continue;}
     const dP=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);let near=dP<2.2;let flee=1;
     if(S.stinky&&dP<16){near=false;n.pause=0;const c0=n.pa.cum;let kk=1;while(kk<c0.length-1&&c0[kk]<n.s)kk++;const a0=n.pa.p[kk-1],b0=n.pa.p[kk];const fwd=(b0[0]-a0[0])*(n.x-P.pos.x)+(b0[1]-a0[1])*(n.z-P.pos.z);n.d=fwd>=0?1:-1;flee=3.2;if(!n.yelled&&dP<9){n.yelled=1;if(Math.random()<0.15)G.toast(['"WHAT is that smell?"','"Bro. BRO. Go home."','"Somebody call DPS, I think something died."'][i%3]);}}else n.yelled=0;
@@ -210,7 +210,7 @@ G.hooks.push((dt,t)=>{const wet=G.wx&&G.wx.rain>0.05;const night=G.hour()<6||G.h
     if(near)n.yaw=Math.atan2(P.pos.x-n.x,P.pos.z-n.z);
     const bob=n.pause>0||near?0:Math.abs(Math.sin(t*n.sp*5+i))*0.05;
     dm.position.set(n.x,bob,n.z);dm.rotation.set(0,n.yaw,0);dm.updateMatrix();iBody.setMatrixAt(i,dm.matrix);iLeg.setMatrixAt(i,dm.matrix);iHead.setMatrixAt(i,dm.matrix);}
-  iBody.instanceMatrix.needsUpdate=iLeg.instanceMatrix.needsUpdate=iHead.instanceMatrix.needsUpdate=true;});
+  G.npcVisN=vis;iBody.instanceMatrix.needsUpdate=iLeg.instanceMatrix.needsUpdate=iHead.instanceMatrix.needsUpdate=true;});
 const CHAT=["Fight On!","Leavey at 2am is a lifestyle.","Did you see Traveler gallop after that touchdown?","I've been in the Dulce line since 8.","Conquest is stuck in my head again.","Beat the Bruins.","Protect Tommy this week. UCLA's been sniffing around.","My Marshall group project is due at 11:59.","Trojan Family, baby.","Viterbi kids never sleep.","Rock's after this?","Who's going to the Row tonight?","Have you seen the Heismans in Heritage Hall? Eight of them.","The Spirit of Troy is rehearsing, you can hear it from Doheny.","Trader Joe's line is wrapping around the Village again.","I swear Trousdale gets longer every semester.","Big Ten travel is no joke. We're flying to Jersey next week.","I'm on the E Line to DTLA later.","Sign up for my club? We have free boba."];
 G.npcNear=()=>{if(P.inside)return null;let best=null,bd=2.3;for(let i=0;i<NPCN;i++){const n=npcs[i];const d=Math.hypot(n.x-P.pos.x,n.z-P.pos.z);if(d<bd){bd=d;best=n;}}if(!best)return null;
   return{label:()=>'Talk to a Trojan',fn:()=>{const wet=G.wx&&G.wx.rain>0.05,h=G.hour();let line=CHAT[Math.floor(Math.random()*CHAT.length)];if(wet&&Math.random()<0.5)line="It's raining. In LA. Classes should be cancelled.";else if((h>=22||h<4)&&Math.random()<0.5)line='Are you going to Sigma Chi tonight? I heard the password is something about gold.';
