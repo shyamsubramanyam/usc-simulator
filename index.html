@@ -1034,7 +1034,7 @@ function room(id,name,Wd,D,H,mats){const ox=7000+RI*90;RI++;const g=new THREE.Gr
   r.npc=(o,x,z,yaw,pose)=>{const c=G.makeChar(o);c.g.position.set(x,0,z);c.g.rotation.y=yaw;g.add(c.g);const n={c,g:c.g,pose,ph:Math.random()*6,x,z,yaw};if(pose==='sit'){c.lLeg.rotation.x=c.rLeg.rotation.x=-1.45;c.g.position.y=-0.12;}r.npcs.push(n);return n;};
   r.label=(text,x,y,z)=>{const s=W.label(text,ox+x,y,z,{max:30,k:0.8});s.userData.room=id;W.labels[W.labels.length-1].room=id;return s;};
   rooms[id]=r;return r;}
-G.rooms=rooms;
+G.rooms=rooms;G.room=room;
 G.roomCollide=p=>{const r=rooms[P.inside];if(!r)return;const rr=0.35;p.x=clamp(p.x,r.ox-r.W/2+rr,r.ox+r.W/2-rr);p.z=clamp(p.z,-r.D/2+rr,r.D/2-rr);
   for(const b of r.blocks){if(p.x>b[0]-rr&&p.x<b[2]+rr&&p.z>b[1]-rr&&p.z<b[3]+rr){const dl=p.x-(b[0]-rr),dr=b[2]+rr-p.x,du=p.z-(b[1]-rr),dd=b[3]+rr-p.z;const m=Math.min(dl,dr,du,dd);if(m===dl)p.x=b[0]-rr;else if(m===dr)p.x=b[2]+rr;else if(m===du)p.z=b[1]-rr;else p.z=b[3]+rr;}}};
 G.roomClampCam=w=>{const r=rooms[P.inside];if(!r)return;w.x=clamp(w.x,r.ox-r.W/2+0.3,r.ox+r.W/2-0.3);w.z=clamp(w.z,-r.D/2+0.3,r.D/2-0.3);w.y=clamp(w.y,0.5,r.H-0.3);};
@@ -2351,6 +2351,675 @@ G.callMom=call;
 // she checks on you if you go quiet
 G.hooks.push(()=>{if(!G.text)return;const d=day();if(d-M.lastCall>=3&&M.nagged!==d&&G.hour()>=12&&G.hour()<21){M.nagged=d;G.text('Mom',pick(['Call your mother.','Did you eat today?','Are you alive? A thumbs up is fine.','I saw on the news it might rain there. Jacket.']));}});
 G.extraApps=(G.extraApps||[]).concat([['mom','Call Mom ♥']]);G.appHandlers=Object.assign(G.appHandlers||{},{mom:call});
+}
+
+{
+'use strict';
+/* GREEK LIFE: get into Sigma Chi by naming five brothers (never Auggie Rose), pledge (pushups, errands,
+   the charge, 100 beers), black out on the roof of Webb Tower, then enjoy the Brotherhood: pledges run your
+   errands and the group chat keeps asking who Auggie Rose is.  Also: DAY WALKERS, who chase you around the
+   edge of campus and leave you in your underwear. */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp,lerp,pip}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const day=()=>Math.floor(S.gt/1440);const night=()=>Math.floor((S.gt-360)/1440);
+const GR=S.greek=Object.assign({ban:false,pledge:null,brother:false,denied:-1,gc:[],gcRead:0,tasks:{},photos:false},S.greek||{});
+const of21=()=>S.char.age>=21;
+const debit=(n,what)=>{S.money-=n;G.logTx&&G.logTx(-n,what);G.sfx('coin');toast('−'+G.money(n)+' · '+what,'money');};
+G.debit=debit;
+
+/* ---------- small shared audio (own context so it works alongside the game's synth) ---------- */
+let AC=null;const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;};
+G.xtone=(f,d,type='triangle',v=0.08,when=0)=>{if(S.snd===false)return;const c=ac();if(!c)return;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;const t0=c.currentTime+when;g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(v,t0+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.connect(g);g.connect(c.destination);o.start(t0);o.stop(t0+d+0.05);};
+G.chirp=(v=0.05)=>{for(let k=0;k<3;k++){G.xtone(4400+Math.random()*200,0.05,'sine',v,k*0.07);}};
+
+/* ---------- missions ---------- */
+const party=G.missions.find(m=>m[0]==='party');if(party)party[2]='Party on The Row after 9pm. Name five brothers at the door (not Auggie Rose), or pledge.';
+G.missions.push(['pledge','Pledge Sigma Chi','Pledge at The Row: 100 pushups, 5 errands, the charge, 100 beers. Then the Brotherhood.','sigchi',25,25]);
+
+/* ---------- the door: name five brothers ---------- */
+const BRO=('chad tyler brett brad connor jake kyle tanner chase cole blake bryce hunter carter parker cooper logan trevor trent preston grant garrett wyatt colton brody brady chandler spencer tucker drew matt matthew mike michael john johnny jack will william ryan ben sam luke josh zach zack nick andrew alex tom tommy thomas charlie henry james jimmy jim danny dan daniel kevin brian steve steven scott sean patrick pat chris christian mason jackson landon austin dylan cody derek todd greg jeff mark paul peter ted teddy ethan noah liam owen hayden reid reed rhett beau bo ford griffin harrison hudson sawyer sterling walker wes wesley chip biff trip tripp skip chet brock tate finn bennett graham hank cam cameron max jared jason justin travis troy brandon bradley chase davis dawson easton harper kyle maverick nolan pierce quinn ross ryder sully weston whit wade fraser shyam').split(' ');
+const isAuggie=s=>/aug+ie|augustus|auggy/i.test(s)&&/rose/i.test(s)||/^\s*aug+ie\s*$/i.test(s);
+const prevDoor=G.sigchiDoor;
+G.sigchiDoor=p=>{const h=G.hour(),n=night(),open=h>=21||h<2;
+  if(GR.brother){if(open){S.sigNight=n;toast('"BROTHER! Get in here!"');G.enter('sigchi');}else dlg('Sigma Chi','Chapter house',`<div class="who"><div class="av">ΣΧ</div><q>Brother. Party's at 9. A pledge is vacuuming. Want him to run something for you?</q></div>`,[{t:'Open the Brotherhood app',gold:true,fn:()=>{broApp('tasks');return'keep';}},{t:'Wait until 9pm',fn:()=>G.waitUntil(21)},{t:'Later',alt:true}]);return;}
+  if(GR.pledge){pledgeMenu();return;}
+  if(!open){dlg('Sigma Chi','The Row',`<div class="who"><div class="av">ΣΧ</div><q>Party's not till 9, man. Come back tonight. …Unless you're here to pledge.</q></div>`,[{t:'Wait until 9pm',fn:()=>G.waitUntil(21)},{t:'"I want to pledge."',gold:true,fn:()=>{pledgeMenu();return'keep';}},{t:'Walk away',alt:true}]);return;}
+  if(S.sigNight===n){G.enter('sigchi');return;}
+  if(S.stinky||(S.aug&&S.aug.rumor)){prevDoor(p);return;}
+  if(GR.ban){dlg('Sigma Chi','The door',`<div class="who"><div class="av">ΣΧ</div><q>Oh, it's YOU. The Auggie Rose guy. Nah. You're banned. Permanently. Unless you pledge, and then you're family, and we don't talk about it.</q></div><p class="note">Banned for naming Auggie Rose. Pledging lifts the ban.</p>`,[{t:'"Fine. I\'ll pledge."',gold:true,fn:()=>{pledgeMenu();return'keep';}},{t:'Walk away',alt:true}]);return;}
+  if(GR.denied===n){dlg('Sigma Chi','The door',`<div class="who"><div class="av">ΣΧ</div><q>Already told you, not tonight. Try tomorrow. Or pledge.</q></div>`,[{t:'"I want to pledge."',fn:()=>{pledgeMenu();return'keep';}},{t:'Walk away',alt:true}]);return;}
+  dlg('Sigma Chi','The door',`<div class="who"><div class="av">ΣΧ</div><q>Nobody gets in unless they're with a brother. Name five brothers. Go.</q></div>`,[
+    {t:'Name five brothers',gold:true,fn:()=>{nameFive();return'keep';}},
+    ...(S.pw?[{t:'"Old Gold."',fn:()=>{dlg('Sigma Chi','',`<div class="who"><div class="av">ΣΧ</div><q>…Who told you the password? Auggie? We changed it. New rule: name five brothers.</q></div>`,[{t:'Name five brothers',gold:true,fn:()=>{nameFive();return'keep';}}]);return'keep';}}]:[]),
+    {t:'"Actually, I want to pledge."',fn:()=>{pledgeMenu();return'keep';}},
+    {t:'Walk away',alt:true}]);};
+function nameFive(){
+  dlg('Sigma Chi','Name five brothers',`<div class="who"><div class="av">ΣΧ</div><q>Five names. Real brothers. Don't make it weird.</q></div>
+    ${[0,1,2,3,4].map(i=>`<input id="bro${i}" type="text" maxlength="24" placeholder="Brother ${i+1}" autocomplete="off" style="width:100%;margin:4px 0;padding:8px;font:600 15px Inter;border-radius:6px;border:2px solid #ffcc00;background:#1a0a0a;color:#fff">`).join('')}
+    <p class="note">Tip: think of a guy named Tyler. Then think of four more guys named basically Tyler.</p>`,
+    [{t:'Say the names',gold:true,fn:()=>{judge([0,1,2,3,4].map(i=>($('bro'+i).value||'').trim()));return'keep';}},{t:'Walk away',alt:true}]);
+  setTimeout(()=>{const f=$('bro0');f&&f.focus();},50);
+  [0,1,2,3,4].forEach(i=>{const el=$('bro'+i);el&&el.addEventListener('keydown',e=>{if(e.key==='Enter'){const nx=$('bro'+(i+1));if(nx)nx.focus();else judge([0,1,2,3,4].map(k=>($('bro'+k).value||'').trim()));}});});}
+function judge(names){const n=night();
+  if(names.some(isAuggie)){GR.ban=true;G.sfx('err');G.save();
+    dlg('Sigma Chi','',`<div class="who"><div class="av">ΣΧ</div><q>Auggie… ROSE? Auggie Rose is NOT a brother. Auggie Rose has never BEEN a brother. He tried to rush four times. He calls the house phone. We don't HAVE a house phone. You're banned. Forever.</q></div><p class="note">Permanently banned from Sigma Chi, until you pledge.</p>`,[{t:'Walk away',alt:true}]);return;}
+  const filled=names.filter(Boolean);if(filled.length<5){toast('"That\'s not five. Count with me."');return;}
+  const low=filled.map(s=>s.toLowerCase().split(/\s+/)[0].replace(/[^a-z]/g,''));if(new Set(low).size<5){toast('"You said the same guy twice. Five DIFFERENT brothers."');return;}
+  const bad=filled.find((s,i)=>!BRO.includes(low[i]));
+  if(bad){GR.denied=n;dlg('Sigma Chi','',`<div class="who"><div class="av">ΣΧ</div><q>"${esc(bad)}"? There's no "${esc(bad)}" in this house. I know every name in this house. Not tonight.</q></div><p class="note">Every name has to sound like it belongs on a Sigma Chi composite.</p>`,[{t:'Walk away',alt:true}]);return;}
+  if(Math.random()<0.5){S.sigNight=n;G.addSpirit(2);dlg('Sigma Chi','',`<div class="who"><div class="av">ΣΧ</div><q>${esc(filled[0])}, ${esc(filled[1])}, ${esc(filled[2])}… yeah, yeah, those are my guys. Get in.</q></div>`,[{t:'Go inside',gold:true,fn:()=>G.enter('sigchi')}]);}
+  else{GR.denied=n;dlg('Sigma Chi','',`<div class="who"><div class="av">ΣΧ</div><q>${esc(filled[3])}? He's not here tonight. None of them are. Weird. Anyway, no.</q></div><p class="note">Right names, wrong night: it's a coin flip at this door. Pledges always get in.</p>`,[{t:'Walk away',alt:true}]);}}
+
+/* ---------- The Row: pledge from any house ---------- */
+const prevAct=G.placeAct;
+G.placeAct=p=>{if(p.id==='row'&&!P.bike){dlg('The Row','West 28th Street',`<p>USC's Greek Row. Quiet at noon, loud at midnight. Every porch has a guy in a quarter-zip who wants you to pledge.</p>`,[
+    {t:GR.brother?'You\'re a brother. Act like it.':GR.pledge?'Continue pledging':'Pledge a house',gold:!GR.brother,dis:GR.brother,fn:()=>{pledgeMenu();return'keep';}},{t:'Close',alt:true}]);return;}
+  if(p.id==='home'&&S.undies&&!P.bike){dlg('Your Room','Finally',`<p>Your roommate looks up, looks at your underwear, looks back down. Says nothing. Respect.</p>`,[{t:'Get dressed',gold:true,fn:dressUp},{t:'Stay like this',alt:true}]);return;}
+  if(p.id==='palms'&&S.undies&&!P.bike){prevAct(p);setTimeout(()=>toast('Your housemate throws you a pair of sweats. "Day walkers?" "Day walkers."'),900);dressUp();return;}
+  prevAct(p);};
+
+/* ---------- pledging ---------- */
+const ERR=[['Pick up a slop bowl for Tyler','tcc',13,'"Double chicken, extra sauce, and don\'t let them skimp on the rice." The bowl weighs four pounds.'],
+  ['Beer run: a 30-rack for the chapter','tj',27,'You carry a 30-rack down Jefferson like a newborn.'],
+  ['Breakfast burritos for the exec board (x4)','dulce',48,'Four burritos. The line was 22 people. You are a hero nobody will thank.'],
+  ['An oat milk cortado for Chad, "extra hot, but not hot"','ministry',4.75,'Chad will say it\'s too hot. Or too cold. Chad will say something.'],
+  ['Fill Tyler\'s gallon jug at the Lyon Center','lyon',0,'One gallon. Tyler has "HYDRATE OR DIE-DRATE" written on it in Sharpie.']];
+function pledgeMenu(){if(GR.brother){toast('You\'re already a brother.');return;}
+  if(!GR.pledge){dlg('Sigma Chi','Pledging',`<div class="who"><div class="av">TY</div><q>Tyler here, pledge master. You want in for real? Four tasks. One: a hundred pushups. Two: five errands. Three: recite the charge, under time. Four: the hundred.</q></div><p class="note">Pledges get in every night, 100% of the time. ${GR.ban?'It also lifts your Auggie Rose ban. ':''}Press Space or tap to do pushups and drink.</p>`,[
+      {t:'"I\'m in."',gold:true,fn:()=>{GR.pledge={step:0,errand:0};G.save();pledgeMenu();return'keep';}},{t:'"Let me think about it."',alt:true}]);return;}
+  const st=GR.pledge.step;
+  if(st===0){pushups();return;}
+  if(st===1){if(GR.pledge.errand<5){const e=ERR[GR.pledge.errand];
+      dlg('Pledging','Task 2 of 4 · Errands '+GR.pledge.errand+'/5',`<div class="who"><div class="av">TY</div><q>Errand ${GR.pledge.errand+1}: ${esc(e[0])}. ${esc(PL[e[1]].n)}. Go. Run.</q></div><div class="list">${ERR.map((x,i)=>`<div class="li ${i<GR.pledge.errand?'done':''}"><div class="t"><b>${i<GR.pledge.errand?'<span class="ck">✓</span> ':''}${esc(x[0])}</b><small>${esc(PL[x[1]].n)}${x[2]?' · ~'+G.money(x[2])+' (yours. pledges pay.)':''}</small></div></div>`).join('')}</div>`,
+        [{t:'Set a waypoint and go',gold:true,fn:()=>G.setWaypoint(PL[e[1]])},{t:'Later',alt:true}]);return;}
+    GR.pledge.step=2;G.save();}
+  if(GR.pledge.step===2){charge();return;}
+  if(GR.pledge.step===3){beers();return;}}
+G.pledgeMenu=pledgeMenu;
+G.hooks.push(()=>{const pg=GR.pledge;if(!pg||pg.step!==1||pg.errand>=5||P.inside)return;const e=ERR[pg.errand],q=PL[e[1]];if(Math.hypot(q.x-P.pos.x,q.z-P.pos.z)>9)return;
+  if(e[2])debit(e[2],'Pledge errand: '+e[0].split(':')[0]);G.advance(10);toast('Errand done: '+e[0]+'. '+e[3],'big');pg.errand++;G.save();
+  if(pg.errand<5){const nx=ERR[pg.errand];setTimeout(()=>{G.text('Tyler (Sigma Chi)','next: '+nx[0].toLowerCase()+'. '+PL[nx[1]].n.toLowerCase()+'. clock is ticking pledge');G.setWaypoint(PL[nx[1]]);},1400);}
+  else setTimeout(()=>{G.text('Tyler (Sigma Chi)','ok all 5 done. get back to the house. bring your voice, you\'re reciting the charge');G.setWaypoint(PL.sigchi);},1400);});
+
+// press-counter minigames ignore key auto-repeat (holding Space doesn't count)
+function presser(onPress){const h=e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='INPUT'){onPress();}};addEventListener('keydown',h,true);return()=>removeEventListener('keydown',h,true);}
+function pushups(){let n=0,down=0;const total=100;
+  dlg('Pledging','Task 1 of 4 · 100 pushups',`<canvas id="mg" width="640" height="360"></canvas><div class="opts"><button class="btn gold" id="pushB">Push up (Space)</button></div><p id="mgt">Press Space (or tap) once per pushup. No holding it down. Tyler is counting.</p>`,[{t:'Quit (keep your progress? no.)',alt:true}]);
+  const cv=$('mg'),g=cv.getContext('2d');let done=false;
+  const press=()=>{if(done)return;n++;down=0.18;if(n%10===0)G.sfx('click');if(n>=total){done=true;off();$('mgt').textContent='100. Tyler: "…Okay. Okay. That was actually a hundred."';G.sfx('fanfare');GR.pledge.step=1;G.save();
+      setTimeout(()=>{G.closeDlg();toast('Pushups: done. Now: errands.','big');pledgeMenu();},1600);}};
+  const off=presser(press);$('pushB').onpointerdown=e=>{e.preventDefault();press();};G.onDlgClose=()=>off();
+  const QUIPS=['"ONE MORE." (there are 80 more)','"Chest to the floor, pledge."','"My grandma does these faster."','"Are you crying or sweating?"','"Fight On. Push on."'];let q=QUIPS[0];
+  let last=performance.now();const loop=now=>{if(!document.body.contains(cv))return;const dt=Math.min(0.05,(now-last)/1000);last=now;down=Math.max(0,down-dt);if(n%17===16)q=QUIPS[(n/17|0)%QUIPS.length];
+    const k=down>0?1:0;g.fillStyle='#120a1e';g.fillRect(0,0,640,360);g.fillStyle='#3a2216';g.fillRect(0,300,640,60);
+    // stick figure doing a pushup
+    const fy=300,hy=k?285:245;g.strokeStyle='#ffcc00';g.lineWidth=10;g.lineCap='round';g.beginPath();g.moveTo(170,fy-6);g.lineTo(430,hy);g.stroke();g.fillStyle='#f1d1b5';g.beginPath();g.arc(452,hy-8,16,0,7);g.fill();
+    g.strokeStyle='#f1d1b5';g.lineWidth=7;g.beginPath();g.moveTo(410,hy+2);g.lineTo(k?440:415,k?280:270);g.lineTo(415,fy);g.stroke();
+    g.fillStyle='#fff';g.font='700 64px Oswald';g.textAlign='center';g.fillText(n+' / '+total,320,110);g.font='600 16px Inter';g.fillStyle='#ffcc00';g.fillText(q,320,150);
+    g.fillStyle='#333';g.fillRect(120,170,400,10);g.fillStyle='#7fc65a';g.fillRect(120,170,400*n/total,10);requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+
+const CHARGE="I solemnly swear to carry the ice, guard the couch, never tell the password to anyone named Auggie, always bring the good cups, and Fight On in all things, forever, so help me Traveler.";
+function lev(a,b){const m=a.length,n=b.length;let prev=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const cur=[i];for(let j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur;}return prev[n];}
+function charge(){const LIM=70;
+  dlg('Pledging','Task 3 of 4 · The charge',`<div class="who"><div class="av">TY</div><q>Recite the charge. Word for word. You have ${LIM} seconds. Every brother in this room had to do it. Most of them cried.</q></div>
+    <p style="font:600 16px Georgia,serif;background:#f4ecd8;color:#2a1a0a;padding:12px;border-radius:6px;user-select:none" id="chT">${esc(CHARGE)}</p>
+    <input id="chI" type="text" autocomplete="off" spellcheck="false" placeholder="Start typing…" style="width:100%;padding:10px;font:600 15px Inter;border-radius:6px;border:2px solid #ffcc00;background:#1a0a0a;color:#fff">
+    <div style="display:flex;justify-content:space-between;margin-top:8px"><b id="chC" style="font:700 22px Oswald">${LIM}s</b><span class="note" id="chA">Accuracy: –</span></div><p class="note">Copy-paste is disabled. Tyler checked.</p>`,[{t:'Give up',alt:true}]);
+  const inp=$('chI');inp.addEventListener('paste',e=>{e.preventDefault();toast('"Did you just try to PASTE the charge?"');});setTimeout(()=>inp.focus(),60);
+  let start=null,done=false;const finish=(why)=>{if(done)return;done=true;const typed=inp.value.trim();const acc=Math.max(0,1-lev(typed,CHARGE)/CHARGE.length);
+    if(acc>=0.9&&why==='enter'){GR.pledge.step=3;G.save();G.sfx('fanfare');dlg('Pledging','The charge',`<div class="who"><div class="av">TY</div><q>${Math.round(acc*100)}% word for word. Brothers are snapping. Someone is actually crying. Okay. Last task. The hundred.</q></div>`,[{t:'"Let\'s go."',gold:true,fn:()=>{beers();return'keep';}},{t:'"Give me a minute."',alt:true}]);}
+    else{G.sfx('err');dlg('Pledging','The charge',`<div class="who"><div class="av">TY</div><q>${why==='time'?'TIME. ':''}${Math.round(acc*100)}% accurate. You need 90 to pass, and you need to finish before the clock. Again.</q></div>`,[{t:'Try again',gold:true,fn:()=>{charge();return'keep';}},{t:'Later',alt:true}]);}};
+  inp.addEventListener('input',()=>{if(start==null)start=performance.now();const t=inp.value;let ok=0;for(let i=0;i<t.length;i++)if(t[i]===CHARGE[i])ok++;$('chA').textContent='Accuracy: '+(t.length?Math.round(ok/t.length*100):0)+'% · '+t.length+'/'+CHARGE.length;});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')finish('enter');});
+  const tick=()=>{if(done||!$('chC'))return;const el=start==null?0:(performance.now()-start)/1000;const left=Math.max(0,LIM-el);$('chC').textContent=Math.ceil(left)+'s';$('chC').style.color=left<15?'#ff6b6b':'';
+    if(inp.value.length>=CHARGE.length-1&&inp.value.trim().slice(-1)==='.'&&start!=null){finish('enter');return;}if(left<=0){finish('time');return;}requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+
+function beers(){const LIM=45,total=100;const drink=of21()?'beers':'Celsius cans';let n=0,start=null,done=false;
+  dlg('Pledging','Task 4 of 4 · The hundred',`<canvas id="mg" width="640" height="360"></canvas><div class="opts"><button class="btn gold" id="chug">Chug (Space)</button></div><p id="mgt">${total} ${drink} in ${LIM} seconds. Press Space (or tap) once per ${of21()?'beer':'can'}. The clock starts on your first sip.</p>${of21()?'':'<p class="note">You\'re under 21, so the chapter is doing this with energy drinks. It is somehow worse.</p>'}`,[{t:'Tap out',alt:true}]);
+  const cv=$('mg'),g=cv.getContext('2d');let fail=false;
+  const press=()=>{if(done)return;if(start==null)start=performance.now();n++;if(n%5===0)G.sfx('pour');if(n>=total){done=true;off();G.sfx('cheer');$('mgt').textContent='ONE HUNDRED. The room is chanting your name. The room is also spinning.';setTimeout(blackout,1800);}};
+  const off=presser(press);$('chug').onpointerdown=e=>{e.preventDefault();press();};G.onDlgClose=()=>{off();};
+  let last=performance.now();const loop=now=>{if(!document.body.contains(cv))return;last=now;const el=start==null?0:(now-start)/1000;const left=Math.max(0,LIM-el);
+    if(!done&&start!=null&&left<=0){done=true;fail=true;off();G.sfx('err');$('mgt').textContent=n+'/'+total+'. Not enough. Tyler: "Go hydrate and run it back."';
+      setTimeout(()=>{if(!$('mg'))return;dlg('Pledging','The hundred',`<div class="who"><div class="av">TY</div><q>${n}. That's not a hundred. Go again when you're ready.</q></div>`,[{t:'Run it back',gold:true,fn:()=>{beers();return'keep';}},{t:'Later',alt:true}]);},1600);}
+    g.fillStyle='#1a0e06';g.fillRect(0,0,640,360);
+    for(let i=0;i<Math.min(n,100);i++){const cx=40+(i%20)*28,cy=330-Math.floor(i/20)*36;g.fillStyle=of21()?'#c21414':'#e8e8e8';g.fillRect(cx-9,cy-28,18,28);g.fillStyle=of21()?'#fff':'#ff7a1a';g.fillRect(cx-9,cy-22,18,4);}
+    g.fillStyle='#fff';g.font='700 56px Oswald';g.textAlign='center';g.fillText(n+' / '+total,320,70);g.font='700 26px Oswald';g.fillStyle=left<10?'#ff6b6b':'#ffcc00';g.fillText(start==null?LIM+'.0s':left.toFixed(1)+'s',320,104);
+    if(n>40){g.globalAlpha=Math.min(0.5,(n-40)/120);g.fillStyle='#000';g.fillRect(0,0,640,360);g.globalAlpha=1;}
+    requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+
+/* ---------- blackout → Webb Tower roof ---------- */
+let webb=null;G.readyQ.push(()=>{const b=W.bld.find(b=>b.n==='Webb Tower');if(b)webb={x:(b.bb[0]+b.bb[2])/2,z:(b.bb[1]+b.bb[3])/2};});
+function blackout(){G.closeDlg();if(P.inside)G.exitRoom(true);P.bike=false;P.swing=null;G.setUI(true);
+  const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:#000;z-index:60;display:grid;place-items:center;color:#777;font:600 22px Inter;text-align:center;transition:opacity 1.2s';document.body.appendChild(ov);
+  const lines=['…','…the room is…','…why is everyone chanting…','…is that Traveler…?','',''];let i=0;const iv=setInterval(()=>{ov.textContent=lines[i++]||'';if(i>=lines.length){clearInterval(iv);wake(ov);}},1100);}
+function wake(ov){let m=9*60-G.minOfDay();if(m<=60)m+=1440;G.advance(m);S.buzz=0;S.hangover=S.gt+360;S.energy=Math.min(S.energy,30);S.hunger=Math.min(S.hunger,20);
+  const w=webb||{x:-208,z:-448};P.pos.set(w.x,0,w.z);P.pos.y=G.groundAt(w.x,w.z,999)+0.05;P.vel.set(0,0,0);
+  GR.pledge=null;GR.brother=true;GR.ban=false;GR.photos=true;GR.gc=GR.gc||[];G.complete('pledge');G.save();
+  setTimeout(()=>{ov.style.opacity=0;G.setUI(false);setTimeout(()=>ov.remove(),1300);toast('You wake up on the roof of Webb Tower. It is 9am. You do not know how you got here.','big');},400);
+  const T=[['Tyler (Sigma Chi)','BRO. you streaked down trousdale. at 1am. you yelled "I AM THE TROJAN HORSE"'],['Chad (Sigma Chi)','you threw up in the bushes outside the house. then you apologized to the bushes. then you threw up again'],['Housemate (Palms)','why did someone send me a video of you peeing on the ground outside leavey'],['Brett (Sigma Chi)','you tried to rizz up 6 different girls at the party and every single one walked away mid-sentence. 6. we counted'],['Unknown number','who is this. you called me 4 times at 3am and just said "fight on" and hung up'],['Mom','Why did you send me a picture of a traffic cone that just says "my son"?'],['Auggie Rose','heard u blacked out. classic. respect. did u say my name at the door again. yo boss'],['Tyler (Sigma Chi)','anyway. welcome to the brotherhood, brother. you\'re one of us now. check the GC. check your PHOTOS 💀']];
+  T.forEach((t,k)=>setTimeout(()=>G.text(t[0],t[1]),2500+k*1700));setTimeout(()=>{gcPost('Tyler','everyone welcome our newest brother. he blacked out on the roof of webb tower. absolute legend');toast('Phone: new app, Photos. New app, Sigma Chi.','big');},2500+T.length*1700+800);}
+
+/* ---------- photos (procedurally drawn) ---------- */
+let PHOTOS=null;
+function photo(draw){const c=document.createElement('canvas');c.width=320;c.height=240;const g=c.getContext('2d');g.fillStyle='#0b1428';g.fillRect(0,0,320,240);draw(g);
+  g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,320,240);for(let i=0;i<900;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*0.08})`;g.fillRect(Math.random()*320,Math.random()*240,1,1);}return c.toDataURL('image/jpeg',0.8);}
+const guy=(g,x,y,s=1,pose=0,skin='#f1d1b5',shirt=null)=>{g.save();g.translate(x,y);g.scale(s,s);g.fillStyle=skin;g.fillRect(-9,-62,18,18);g.fillStyle=shirt||skin;g.fillRect(-11,-44,22,26);g.fillStyle=skin;g.fillRect(-11,-18,9,30);g.fillRect(2,-18,9,30);
+  g.fillRect(-19,-44+(pose?-14:0),7,24);g.fillRect(12,-44+(pose?-14:0),7,24);g.restore();};
+const censor=(g,x,y,w,h)=>{g.fillStyle='#000';g.fillRect(x,y,w,h);g.fillStyle='#fff';g.font='700 9px Inter';g.textAlign='center';g.fillText('CENSORED',x+w/2,y+h/2+3);};
+function makePhotos(){if(PHOTOS)return PHOTOS;PHOTOS=[
+  ['1:04 AM · Trousdale Parkway','Streaking. You are doing a Victory sign.',photo(g=>{g.fillStyle='#1d1d1f';g.fillRect(0,170,320,70);g.fillStyle='#ffd890';[40,140,250].forEach(x=>{g.fillRect(x,60,6,110);g.beginPath();g.arc(x+3,58,12,0,7);g.fill();});g.fillStyle='#8a5a3a';g.fillRect(250,90,60,80);
+    guy(g,150,205,1.4,1);censor(g,133,165,34,16);g.fillStyle='#fff';g.font='700 16px Oswald';g.textAlign='left';g.fillText('✌ FIGHT ON',190,120);for(let i=0;i<5;i++){g.strokeStyle='rgba(255,255,255,.35)';g.beginPath();g.moveTo(110-i*14,150+i*8);g.lineTo(80-i*14,150+i*8);g.stroke();}})],
+  ['1:37 AM · outside the house','Throwing up in the bushes. Then apologizing to the bushes.',photo(g=>{g.fillStyle='#2a4a2a';g.fillRect(0,180,320,60);g.fillStyle='#2f6b3a';for(let i=0;i<7;i++){g.beginPath();g.arc(170+i*22,170,26,0,7);g.fill();}g.fillStyle='#1c2e5c';g.fillRect(0,40,120,140);g.fillStyle='#e8c45a';g.font='700 34px Georgia';g.fillText('ΣΧ',30,100);
+    g.save();g.translate(160,200);g.rotate(0.9);guy(g,0,0,1.2,0,'#f1d1b5','#990000');g.restore();g.fillStyle='#b7c23a';g.beginPath();g.ellipse(215,185,24,8,0,0,7);g.fill();g.fillStyle='#fff';g.font='italic 700 13px Inter';g.fillText('"sorry bushes"',190,140);})],
+  ['2:12 AM · outside Leavey','Peeing on the ground. In front of a "Lock in at Leavey" sign.',photo(g=>{g.fillStyle='#c8b9a0';g.fillRect(0,40,320,140);g.fillStyle='#8a7a60';for(let i=0;i<6;i++)g.fillRect(20+i*50,60,30,90);g.fillStyle='#555';g.fillRect(0,180,320,60);
+    guy(g,170,210,1.3,0,'#f1d1b5','#1d1d1f');g.fillStyle='#e8d84a';g.beginPath();g.ellipse(170,222,30,6,0,0,7);g.fill();censor(g,150,170,40,14);g.fillStyle='#990000';g.fillRect(230,110,80,30);g.fillStyle='#fff';g.font='700 10px Inter';g.fillText('LOCK IN AT LEAVEY',270,129);})],
+  ['12:41 AM · the dance floor','Striking out. She is already walking away.',photo(g=>{g.fillStyle='#2a1440';g.fillRect(0,0,320,240);for(let i=0;i<6;i++){g.fillStyle=`hsla(${i*60},90%,55%,.35)`;g.beginPath();g.arc(40+i*50,40,30,0,7);g.fill();}
+    guy(g,110,215,1.3,1,'#e0b18e','#990000');guy(g,240,215,1.2,0,'#f1d1b5','#ff8fb8');g.fillStyle='#fff';g.fillRect(40,90,140,40);g.fillStyle='#1a0a0a';g.font='700 12px Inter';g.textAlign='left';g.fillText('"so do you come here',48,106);g.fillText(' often or"',48,122);g.fillStyle='#ffcc00';g.font='700 18px Oswald';g.fillText('→ leaving',250,120);})],
+  ['12:58 AM · the dance floor','Striking out again. Different girl. Same line.',photo(g=>{g.fillStyle='#2a1440';g.fillRect(0,0,320,240);guy(g,100,215,1.3,1,'#e0b18e','#990000');guy(g,250,215,1.2,0,'#c68c5e','#f2f2f2');
+    g.fillStyle='#fff';g.fillRect(150,60,150,36);g.fillStyle='#1a0a0a';g.font='700 13px Inter';g.textAlign='left';g.fillText('"I have a boyfriend."',158,83);g.fillStyle='#ffcc00';g.font='700 14px Inter';g.fillText('(she does not)',180,120);})],
+  ['3:30 AM · Webb Tower roof','A selfie. You are asleep in it. Somebody else took it.',photo(g=>{g.fillStyle='#0a1020';g.fillRect(0,0,320,240);g.fillStyle='#ffd890';for(let i=0;i<60;i++)g.fillRect((i*53)%320,120+((i*29)%70),3,2);g.fillStyle='#555';g.fillRect(0,190,320,50);
+    g.save();g.translate(160,205);g.rotate(1.57);guy(g,0,0,1.1,0,'#f1d1b5','#990000');g.restore();g.fillStyle='#fff';g.font='700 16px Oswald';g.textAlign='center';g.fillText('zzz',190,170);})]];return PHOTOS;}
+function photosApp(){if(!GR.photos){dlg('Photos','',`<p class="note">Nothing worth seeing. Yet.</p>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);return;}
+  const ps=makePhotos();dlg('Photos','Last night · '+ps.length+' items',`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${ps.map(p=>`<figure style="margin:0"><img src="${p[2]}" alt="${esc(p[1])}" style="width:100%;border-radius:6px;border:2px solid #ffcc00"><figcaption style="font-size:12px;margin-top:4px"><b>${esc(p[0])}</b><br>${esc(p[1])}</figcaption></figure>`).join('')}</div><p class="note">You don't remember taking any of these. You took all of them.</p>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);}
+
+/* ---------- Brotherhood: group chat + pledge tasks ---------- */
+const BROS=['Tyler','Chad','Brett','Tanner','Cole','Preston','Hunter'];
+const GC=['who has the aux tonight','pledges: the couch smells like a dog. we dont have a dog. fix it','reminder chapter is mandatory. "mandatory"','someone left a fruit cup on the pong table again','tyler is doing his "I\'m gonna lock in at leavey" speech again','big ten travel week. who is flying to jersey','pledges did the dishes. all of them. crying','the founder guy in swim trunks tried to pitch us at the door','password is NOT old gold anymore. stop saying old gold','who took my quarter-zip','marshall group project is due at 11:59 and we are at rocks','pledge brought back a slop bowl with no rice. war crime'];
+const AUGQ=['genuinely who is auggie rose','is auggie rose a brother?? he says he\'s a brother','auggie rose called the house phone. we don\'t have a house phone','someone named auggie rose venmo requested the chapter $40. memo "opsec"','AUGGIE ROSE IS AT THE DOOR AGAIN. who is this guy','does anyone actually know auggie rose or is he like a campus legend','auggie rose just said "yo boss" to me at rocks and walked away. who is he','i think auggie rose lives in our walls'];
+const AUGA=['no idea','bro idk','never met him. met him 40 times.','he\'s a myth','ask the new brother, he named him at the door once'];
+function gcPost(from,body){GR.gc.push([S.gt,from,body]);if(GR.gc.length>60)GR.gc.splice(0,GR.gc.length-60);}
+let gcNext=performance.now()+60000;
+G.hooks.push(()=>{if(!GR.brother||!G.isStarted())return;const now=performance.now();if(now<gcNext)return;gcNext=now+90000+Math.random()*110000;
+  if(Math.random()<0.32){const q=pick(AUGQ);const a=pick(BROS);gcPost(a,q);setTimeout(()=>gcPost(pick(BROS.filter(b=>b!==a)),pick(AUGA)),4000);toast('Sigma Chi GC · '+a+': '+q);}else{const a=pick(BROS),l=pick(GC);gcPost(a,l);toast('Sigma Chi GC · '+a+': '+l);}
+  G.sfx('ding');});
+const TASKS=[['food','"Bring me food"','A pledge sprints to TCC and back with a bowl.',()=>{S.hunger=Math.min(100,S.hunger+55);}],
+  ['coffee','"Bring me a coffee"','Delivered to your hand, still hot. (Pledge coffee doesn\'t count toward your coffee limit.)',()=>{S.energy=Math.min(100,S.energy+28);}],
+  ['shift','"Take my TrojanEats shift"','A pledge does three deliveries on his scooter and Venmos you the money.',()=>{S.money+=65;G.logTx&&G.logTx(65,'TrojanEats (pledge did it)');G.sfx('coin');}],
+  ['lecture','"Go to my lecture and take notes"','He sits in the front row and types everything. Including the jokes.',()=>{S.know+=2;}],
+  ['laundry','"Do my laundry. And hose me down."','You smell like a Bath & Body Works. Clean clothes, too.',()=>{if(S.stinky){S.stinky=false;S.coffees=0;}if(S.undies)dressUp(true);G.addSpirit(1);}],
+  ['bike','"Bring my bike around"','Your bike appears next to you, wiped down.',()=>{if(!P.inside)G.actions.KeyB&&G.actions.KeyB();}]];
+function broApp(tab='gc'){if(!GR.brother){dlg('Sigma Chi','Brothers only',`<p>Pledge to unlock the brotherhood group chat and pledges who run your errands.</p>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);return;}
+  GR.gcRead=GR.gc.length;const d=day();
+  const body=tab==='gc'?`<div class="list">${GR.gc.slice().reverse().map(m=>`<div class="li"><div class="t"><b>${esc(m[1])}</b><small>${esc(m[2])}</small></div><small>${esc(G.fmtTime(m[0]))}</small></div>`).join('')||'<p class="note">Quiet. Suspiciously quiet.</p>'}</div>`
+    :`<p class="note">Each pledge task works once per day.</p><div class="list">${TASKS.map(t=>`<div class="li"><div class="t"><b>${esc(t[1])}</b><small>${esc(t[2])}</small></div><button class="btn ${GR.tasks[t[0]]===d?'alt':'gold'}" data-task="${t[0]}" ${GR.tasks[t[0]]===d?'disabled':''}>${GR.tasks[t[0]]===d?'Done today':'Send a pledge'}</button></div>`).join('')}</div>`;
+  dlg('Sigma Chi','Brotherhood',`<div class="tabs"><button class="btn ${tab==='gc'?'gold':'alt'}" id="tbG">Group chat</button><button class="btn ${tab==='tasks'?'gold':'alt'}" id="tbT">Pledge tasks</button></div>${body}`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);
+  $('tbG').onclick=()=>broApp('gc');$('tbT').onclick=()=>broApp('tasks');
+  $('dlgB').querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>{const t=TASKS.find(x=>x[0]===b.dataset.task);GR.tasks[t[0]]=day();G.advance(15);t[3]();toast('Pledge: "On it, sir." '+t[2]);gcPost('Pledge','task done for the new brother: '+t[1].replace(/"/g,'').toLowerCase());G.save();broApp('tasks');});}
+G.broApp=broApp;
+G.extraApps=(G.extraApps||[]).concat([['photos','Photos'],['bro','Sigma Chi']]);G.appHandlers=Object.assign(G.appHandlers||{},{photos:photosApp,bro:()=>broApp('gc')});
+
+/* ---------- player mesh hooks (underwear, falls) ---------- */
+const RB=G.rebuildPlayer;G.rebuildPlayer=()=>{RB();const g=scene.children[scene.children.length-1];G.playerG=g;if(S.undies)boxers(g);};
+function boxers(g){const legs=g.children.filter(c=>c.type==='Group'&&Math.abs(c.position.y-0.9)<0.01);
+  const tex=W.textTex(['♥ ♥'],{w:128,h:128,size:44,fg:'#d0103a',bg:'#f6f6f6'});const m=new THREE.MeshLambertMaterial({map:tex});
+  legs.forEach(l=>{const b=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.3,0.27),m);b.position.set(0,-0.13,0);l.add(b);});
+  const band=new THREE.Mesh(new THREE.BoxGeometry(0.56,0.08,0.33),new THREE.MeshLambertMaterial({color:0xf6f6f6}));band.position.set(0,0.92,0);g.add(band);}
+G.rebuildPlayer();
+function strip(){if(S.undies)return;const C=S.char;S.undiesPrev={shirtC:C.shirtC,pantsC:C.pantsC,hat:C.hat};const sk=['#f1d1b5','#e0b18e','#c68c5e','#8d5a3b','#5a3a26'][C.skin??1];C.shirtC=sk;C.pantsC=sk;C.hat=0;S.undies=true;G.rebuildPlayer();G.save();}
+function dressUp(silent){if(!S.undies)return;const C=S.char,pv=S.undiesPrev||{};if(pv.shirtC)C.shirtC=pv.shirtC;else delete C.shirtC;if(pv.pantsC)C.pantsC=pv.pantsC;else delete C.pantsC;C.hat=pv.hat??C.hat;S.undies=false;G.rebuildPlayer();G.save();if(!silent)toast('You\'re dressed. Society welcomes you back.');}
+G.strip=strip;G.dressUp=dressUp;
+if(G.looks){const L0=G.looks;G.looks=()=>L0()-(S.undies?18:0);}
+// the campus reacts to you in your underwear
+const UNDIE=['"Bro. Where are your PANTS?"','"Is this a pledge thing? Blink twice."','"Day walkers got you too? Happens to the best of us."','"Love the hearts. Bold."','*someone takes a photo*','"Sir this is a Trousdale."','"I\'m not looking. I\'m looking. I\'m not looking."','"Honestly? Confident. I respect it."','"Somebody get this man a hoodie."','"Is it laundry day or is it a lifestyle?"'];
+let undieT=0;G.hooks.push((dt)=>{if(!S.undies||P.inside||P.car)return;undieT-=dt;if(undieT>0)return;const npcs=G.npcs||[],vis=G.npcVisN||0;
+  for(let i=0;i<vis;i++){const n=npcs[i];if(Math.hypot(n.x-P.pos.x,n.z-P.pos.z)<7){toast(pick(UNDIE));undieT=6+Math.random()*6;G.addSpirit(-0.2);return;}}undieT=1;});
+
+/* ---------- DAY WALKERS ---------- */
+const DW=[];let robCool=0,warnT=0;
+G.readyQ.push(()=>{const camp=G.campusPolys||[];const onCamp=(x,z)=>camp.some(p=>pip(x,z,p));const inBld=(x,z)=>W.nearBld(x,z).some(j=>pip(x,z,W.bld[j].p));
+  const cand=[];for(const r of W.roadPolys){if(r.t!=='r')continue;for(const q of r.p){const[x,z]=q;if(x<-560||x>800||z<-1050||z>650)continue;if(onCamp(x,z)||inBld(x,z))continue;let far=true;for(const p of W.WD.P)if(Math.hypot(p.x-x,p.z-z)<35){far=false;break;}if(far)cand.push([x,z]);}}
+  if(!cand.length)return;cand.sort((a,b)=>Math.atan2(a[0],a[1])-Math.atan2(b[0],b[1]));const N=9;
+  const HOOD=['#3b3b3b','#4a4033','#2f3b2f','#5a2f2f','#2b2b3d','#6b6b6b'];
+  for(let k=0;k<N;k++){const h=cand[Math.floor((k+0.5)*cand.length/N)];const c=G.makeChar({skin:(k*2)%5,hair:k%6,hs:k%3===0?2:0,shirtC:HOOD[k%HOOD.length],pantsC:'#2a2a2a',hat:k%2?3:0,build:(k%3)});
+    const hood=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.42,0.38),new THREE.MeshLambertMaterial({color:HOOD[k%HOOD.length]}));hood.position.set(0,0.2,-0.03);if(k%2===0)c.head.add(hood);
+    scene.add(c.g);const nm=W.label('Day walker',0,2.6,0,{max:55,k:0.7,fg:'#ff6b6b'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.5,0);
+    const w={c,g:c.g,home:h,tgt:[h[0],h[1]],st:'idle',ph:Math.random()*6,p:new THREE.Vector3(h[0],0,h[1]),wait:0};c.g.position.copy(w.p);DW.push(w);}
+  G.dayWalkers=DW;
+  G.hooks.push((dt,t)=>{const h=G.hour();const on=!P.inside&&h>=7&&h<22;const now=performance.now();
+    const ui=$('dlg').classList.contains('on')||$('mapov').classList.contains('on');
+    for(const w of DW){w.g.visible=on;if(!on){w.st='idle';continue;}if(ui)continue;
+      const dx=P.pos.x-w.p.x,dz=P.pos.z-w.p.z,d=Math.hypot(dx,dz);const fromHome=Math.hypot(w.p.x-w.home[0],w.p.z-w.home[1]);
+      const catchable=!P.car&&P.pos.y<2.5&&now>robCool&&!(P.swing);
+      if(w.st==='chase'){if(!catchable||d>34||fromHome>90){w.st='home';if(d>34&&catchable)toast('You lost the day walker. He shouts something about your shoes.');}
+        else{const sp=6.3;w.p.x+=dx/d*sp*dt;w.p.z+=dz/d*sp*dt;w.g.rotation.y=Math.atan2(dx,dz);w.ph+=dt*12;G.animChar(w.c,w.ph,1);if(d<1.1){rob(w);break;}}}
+      else if(w.st==='home'){const hx=w.home[0]-w.p.x,hz=w.home[1]-w.p.z,hd=Math.hypot(hx,hz);if(hd<1.5)w.st='idle';else{w.p.x+=hx/hd*2.2*dt;w.p.z+=hz/hd*2.2*dt;w.g.rotation.y=Math.atan2(hx,hz);w.ph+=dt*6;G.animChar(w.c,w.ph,0.6);}}
+      else{if(catchable&&d<20&&P.pos.y<2.5){w.st='chase';if(now>warnT){warnT=now+8000;toast('A DAY WALKER IS CHASING YOU. RUN. (Hold Shift)','big');G.sfx('err');}continue;}
+        if(w.wait>0){w.wait-=dt;w.c.lLeg.rotation.x=w.c.rLeg.rotation.x=0;if(d<30)w.g.rotation.y=Math.atan2(dx,dz);}
+        else{const tx=w.tgt[0]-w.p.x,tz=w.tgt[1]-w.p.z,td=Math.hypot(tx,tz);if(td<0.6){w.wait=2+Math.random()*5;const a=Math.random()*7;w.tgt=[w.home[0]+Math.cos(a)*9,w.home[1]+Math.sin(a)*9];}else{w.p.x+=tx/td*1.1*dt;w.p.z+=tz/td*1.1*dt;w.g.rotation.y=Math.atan2(tx,tz);w.ph+=dt*4;G.animChar(w.c,w.ph,0.4);}}}
+      w.p.y=0;G.collide(w.p,0.35);w.g.position.set(w.p.x,0,w.p.z);}});});
+function rob(w){robCool=performance.now()+120000;DW.forEach(x=>x.st='home');const lost=Math.max(0,S.money);
+  if(lost>0){S.money-=lost;G.logTx&&G.logTx(-lost,'Robbed by a day walker');}P.vel.set(0,0,0);G.sfx('err');const had=S.undies;strip();
+  setTimeout(()=>{w.p.set(w.home[0],0,w.home[1]);},50);
+  dlg('Caught by a day walker','',`<p>He takes everything. ${lost>0?'Your '+G.money(lost)+'. ':'You had no money, which makes him angrier. '}${had?'You were already in your underwear. He takes a moment to respect that.':'Your hoodie. Your pants. Your shoes. He leaves you your underwear "for dignity."'}</p><p class="note">You're in your underwear until you get dressed at your room (or Palms). People will notice.</p>`,[{t:'Walk it off',gold:true}]);
+  if(GR.brother)setTimeout(()=>gcPost('Chad','yo was that our new brother running down jefferson in heart boxers'),20000);}
+}
+
+{
+'use strict';
+/* GOBEKLI TEPE: the blue and yellow house at 1236 W 30th St.
+   Fraser (get baked, mushrooms, stoop party), Auggie Rose's room (pranks → government-OpSec paranoia and
+   one-minute calls), and Connor (Dean Martin or his DJ set, a full minute, or he dedicates his life to pranking you). */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp,lerp,textTex,WD}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const L=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
+const day=()=>Math.floor(S.gt/1440);const of21=()=>S.char.age>=21;
+const GB=S.gob=Object.assign({pranks:{},pranked:false,connorTilt:false,connorDone:0,stoopDay:-99,baked:0,trips:0,lastGovText:0,visited:false},S.gob||{});
+const BLUE=0x2b63c6,YEL=0xf2c230;
+
+/* ---------- the place (1236 W 30th St: south side of 30th, just west of Orchard Ave) ---------- */
+let H=null;{let best=null,bd=6;for(const b of WD.B){const c=b[3];let sx=0,sz=0;const n=c.length/2;for(let i=0;i<c.length;i+=2){sx+=c[i]/10;sz+=c[i+1]/10;}const cx=sx/n,cz=sz/n;const d=Math.hypot(cx+217,cz+734);if(d<bd){bd=d;best=b;}}
+  if(best){const c=best[3];const xs=[],zs=[];for(let i=0;i<c.length;i+=2){xs.push(c[i]/10);zs.push(c[i+1]/10);}H={x0:Math.min(...xs)-0.3,x1:Math.max(...xs)+0.3,z0:Math.min(...zs)-0.3,z1:Math.max(...zs)+0.3};}
+  else H={x0:-222.3,x1:-211.7,z0:-744.8,z1:-723.2};}
+H.cx=(H.x0+H.x1)/2;H.cz=(H.z0+H.z1)/2;H.h=11;
+const place={id:'gobekli',n:'Gobekli Tepe',k:'house',x:Math.round(H.cx*10)/10,z:Math.round((H.z0-3.6)*10)/10,d:'1236 W 30th St. The blue and yellow house. Fraser, Connor, and Auggie Rose\'s room.'};
+WD.P.push(place);PL.gobekli=place;
+G.missions.push(['gobekli','Gobekli Tepe','Find the blue and yellow house at 1236 W 30th St and go inside.','gobekli',5,10]);
+G.connorLook={skin:0,hair:1,hs:0,shirtC:'#2b3a55',pantsC:'#c9b48a',hat:0,build:1};
+
+/* ---------- exterior ---------- */
+const porch=[];let porchPos=null;
+G.readyQ.push(()=>{const g=new THREE.Group();scene.add(g);const w=H.x1-H.x0,d=H.z1-H.z0,h=H.h;
+  const bx=(W_,H_,D_,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(W_,H_,D_),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
+  const sc=document.createElement('canvas');sc.width=64;sc.height=64;{const q=sc.getContext('2d');q.fillStyle='#2b63c6';q.fillRect(0,0,64,64);q.fillStyle='rgba(0,0,0,.18)';for(let i=0;i<8;i++)q.fillRect(0,i*8+7,64,1);}
+  const siding=new THREE.CanvasTexture(sc);siding.wrapS=siding.wrapT=THREE.RepeatWrapping;siding.repeat.set(w/2,h/2);
+  const blue=L(0xffffff,{map:siding}),yel=L(YEL),white=L(0xf4f1e6),glass=L(0x223344,{emissive:0x332a10,emissiveIntensity:0.6});
+  bx(w,h,d,blue,H.cx,h/2,H.cz);
+  [0.15,h/2,h-0.15].forEach(y=>bx(w+0.24,0.3,d+0.24,yel,H.cx,y,H.cz));
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(1,1,4),yel);roof.geometry.rotateY(Math.PI/4);roof.scale.set((w+1)/1.414,2.6,(d+1)/1.414);roof.position.set(H.cx,h+1.3,H.cz);roof.castShadow=true;g.add(roof);
+  // front (north, facing 30th St)
+  const fz=H.z0;bx(1.3,2.5,0.12,yel,H.cx,1.25,fz-0.06);bx(0.12,0.12,0.06,L(0x222222),H.cx+0.45,1.2,fz-0.14);
+  for(let fl=0;fl<3;fl++)for(const ox of[-w*0.32,w*0.32]){if(fl===0&&Math.abs(ox)<1)continue;bx(1.5,1.4,0.1,yel,H.cx+ox,1.8+fl*3.3,fz-0.05);bx(1.2,1.1,0.12,glass,H.cx+ox,1.8+fl*3.3,fz-0.07);}
+  for(let fl=1;fl<3;fl++){bx(1.5,1.4,0.1,yel,H.cx,1.8+fl*3.3,fz-0.05);bx(1.2,1.1,0.12,glass,H.cx,1.8+fl*3.3,fz-0.07);}
+  // porch / stoop
+  bx(w*0.7,0.45,2.6,L(0x8a6a4a),H.cx,0.22,fz-1.3);bx(2.2,0.22,0.7,L(0x8a6a4a),H.cx,0.11,fz-2.95);[-1,1].forEach(s=>bx(0.25,3.1,0.25,yel,H.cx+s*w*0.33,1.55,fz-2.45));bx(w*0.74,0.2,2.9,yel,H.cx,3.15,fz-1.35);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.2,0.8),new THREE.MeshBasicMaterial({map:textTex(['GOBEKLI TEPE'],{w:1024,h:192,size:120,fg:'#f2c230',bg:'#1c3f86',font:'Georgia, serif',border:'#f2c230'})}));sign.position.set(H.cx,3.9,fz-0.08);sign.rotation.y=Math.PI;g.add(sign);
+  const num=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.3),new THREE.MeshBasicMaterial({map:textTex(['1236'],{w:256,h:86,size:64,fg:'#1c3f86',bg:'#f2c230'})}));num.position.set(H.cx-1.1,2.2,fz-0.08);num.rotation.y=Math.PI;g.add(num);
+  W.addCol([[H.x0,H.z0],[H.x1,H.z0],[H.x1,H.z1],[H.x0,H.z1]],h,'Gobekli Tepe');
+  porchPos={x:H.cx,z:fz-1.6};
+  // stoop-party regulars (only out when the party is on)
+  const LOOK=[{skin:0,hair:3,hs:1,shirtC:'#d9c9a3',pantsC:'#3b3b3b'},{skin:2,hair:0,hs:3,shirtC:'#1d1d1f',pantsC:'#6b5a3a'},{skin:1,hair:1,hs:2,shirtC:'#7a3b2e',pantsC:'#2e4a72'},{skin:3,hair:0,hs:1,shirtC:'#efe6d2',pantsC:'#202020'},{skin:0,hair:4,hs:0,shirtC:'#556b2f',pantsC:'#b59f7a'}];
+  const SP=[[-w*0.28,-1.2,0.2],[-w*0.12,-2.0,-0.1],[w*0.06,-1.0,0.4],[w*0.26,-1.7,-0.3],[w*0.16,-2.6,0]];
+  SP.forEach((s,i)=>{const c=G.makeChar(LOOK[i]);c.g.position.set(H.cx+s[0],0.45,fz+s[1]);c.g.rotation.y=Math.PI+s[2];scene.add(c.g);c.g.visible=false;
+    if(i===2){const b=new THREE.Group();const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.06,18),L(0xf2ead6));pot.rotation.x=Math.PI/2;b.add(pot);const neck=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.04,0.7),L(0x5a3416));neck.position.z=0.42;b.add(neck);b.position.set(0,1.15,0.25);b.rotation.y=0.9;c.g.add(b);c.banjo=true;}
+    else{const cig=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.12,6),L(0xf2f2f2));const em=new THREE.Mesh(new THREE.SphereGeometry(0.025,6,4),new THREE.MeshBasicMaterial({color:0xff5a1a}));em.position.y=0.06;cig.add(em);cig.position.set(0,-0.68,0.08);c.rArm.add(cig);}
+    porch.push({c,g:c.g,ph:Math.random()*6,bub:null,bubT:0});});
+  G.hotspots.push({r:4.2,pos:()=>stoopOn()&&!P.inside?[porchPos.x,porchPos.z-1.5]:[1e6,1e6],label:()=>'Join the stoop party',fn:()=>stoopParty()});
+  G.hooks.push((dt,t)=>{const on=stoopOn()&&!P.inside;porch.forEach((p,i)=>{p.g.visible=on;if(!on)return;p.ph+=dt;const c=p.c;
+      if(c.banjo){c.rArm.rotation.x=-1.0+Math.sin(t*16)*0.18;c.lArm.rotation.x=-1.3;}else{c.rArm.rotation.x=-0.4-Math.max(0,Math.sin(p.ph*0.7))*1.6;c.head.rotation.y=Math.sin(p.ph*0.4)*0.4;}
+      if(p.bub&&(p.bubT-=dt)<=0){p.g.remove(p.bub);p.bub=null;}});
+    if(on&&Math.hypot(P.pos.x-porchPos.x,P.pos.z-porchPos.z)<14&&Math.random()<dt*0.35){const p=pick(porch.filter(q=>!q.c.banjo));if(!p.bub)G.bubble(p,pick(STOOP).slice(0,34),4);}});});
+
+/* ---------- interior ---------- */
+const wood=(rep)=>{const c=document.createElement('canvas');c.width=256;c.height=256;const q=c.getContext('2d');for(let i=0;i<8;i++){q.fillStyle=`hsl(30,35%,${38+((i*37)%9)-4}%)`;q.fillRect(0,i*32,256,32);q.fillStyle='rgba(0,0,0,.3)';q.fillRect(0,i*32,256,2);}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);return t;};
+const gr=G.room('gobekli','Gobekli Tepe',18,14,3.6,{floor:L(0xffffff,{map:wood([6,5])}),wall:L(BLUE),trim:L(YEL),ceil:L(0xf2ead6)});
+let fraser=null,connor=null;
+{const r=gr;
+  // Fraser's corner: couch, rug, lava lamp, plants, tapestry
+  r.b(4.2,0.5,1.1,L(0x7a5a3a),-5.5,0.25,-5.6,true);r.b(4.2,0.6,0.3,L(0x7a5a3a),-5.5,0.7,-6.15);r.b(1.8,0.4,0.9,L(0x4a3324),-5.5,0.2,-3.9,true);
+  r.b(5,0.02,3.4,L(0xb5652e),-5.5,0.01,-3.6);
+  const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.14,0.5,10),L(0xff3fa0,{emissive:0xff3fa0,emissiveIntensity:0.8}));lamp.position.set(-5.2,0.65,-3.9);r.g.add(lamp);
+  const tap=document.createElement('canvas');tap.width=256;tap.height=256;{const q=tap.getContext('2d');q.fillStyle='#4a1d5c';q.fillRect(0,0,256,256);for(let i=0;i<12;i++){q.strokeStyle=`hsl(${i*30},80%,60%)`;q.lineWidth=5;q.beginPath();q.arc(128,128,10+i*10,0,7);q.stroke();}q.fillStyle='#f2c230';q.beginPath();q.arc(128,128,22,0,7);q.fill();}
+  r.plane(3,3,new THREE.CanvasTexture(tap),-8.84,1.9,-3.6,Math.PI/2);
+  [[-8.2,-6.3],[-2.9,-6.4],[8.2,6.2]].forEach(([x,z])=>{const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.24,0.5,10),L(0xb5652e));pot.position.set(x,0.25,z);r.g.add(pot);for(let i=0;i<7;i++){const f=new THREE.Mesh(new THREE.ConeGeometry(0.1,1.3,4),L(0x3f8a3a));f.position.set(x,1,z);f.rotation.set(Math.cos(i)*0.6,i,Math.sin(i)*0.6);r.g.add(f);}});
+  const bj=new THREE.Group();const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.06,18),L(0xf2ead6));pot.rotation.x=Math.PI/2;bj.add(pot);const nk=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.8,0.04),L(0x5a3416));nk.position.y=0.5;bj.add(nk);bj.position.set(-1.5,1.9,-6.85);bj.rotation.z=0.3;r.g.add(bj);
+  const sign=textTex(['GOBEKLI TEPE'],{w:1024,h:160,size:100,fg:'#f2c230',font:'Georgia, serif'});r.plane(5,0.8,sign,0,3.0,-6.84);
+  const ws=textTex(['"everything is a circle, man"'],{w:1024,h:96,size:48,fg:'#f2ead6',font:'Georgia, serif',weight:'400'});r.plane(4,0.38,ws,8.84,2.6,1,-Math.PI/2);
+  r.light(0xffd9a0,1.1,-5,3.2,-3);r.light(0xffc0e0,0.9,5,3.2,-3);r.light(0xfff2dd,0.8,0,3.2,3);
+  // Fraser + his entourage
+  fraser=r.npc({skin:0,hair:3,hs:1,shirtC:'#e9e0c9',pantsC:'#6b5a3a',hat:0,build:1},-5.2,-2.4,0.15,'stand');fraser.g.scale.set(1,1.14,1);
+  const fl=W.label('Fraser',0,2.6,0,{max:30,k:0.75,fg:'#f2c230'});scene.remove(fl);fraser.g.add(fl);fl.position.set(0,2.45,0);W.labels[W.labels.length-1].room='gobekli';
+  const j=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.02,0.14,6),L(0xf6f2e6));const je=new THREE.Mesh(new THREE.SphereGeometry(0.025,6,4),new THREE.MeshBasicMaterial({color:0xff6a2a}));je.position.y=0.07;j.add(je);j.position.set(0,-0.68,0.08);fraser.c.rArm.add(j);
+  const girls=[r.npc({skin:1,hair:0,hs:1,shirtC:'#ff8fb8',pantsC:'#2e4a72',build:0},-6.6,-5.5,0.3,'sit'),r.npc({skin:3,hair:3,hs:1,shirtC:'#f2f2f2',pantsC:'#202020',build:0},-4.5,-5.5,-0.3,'sit'),r.npc({skin:0,hair:4,hs:1,shirtC:'#7dc9b0',pantsC:'#b59f7a',build:0},-3.7,-2.0,-1.3,'stand'),r.npc({skin:2,hair:1,hs:3,shirtC:'#f2c230',pantsC:'#2e4a72',build:0},-6.6,-1.8,1.4,'stand')];
+  r.upd.push((dt,t)=>{fraser.c.rArm.rotation.x=-0.5-Math.max(0,Math.sin(t*0.6))*1.3;fraser.c.head.rotation.y=Math.sin(t*0.3)*0.35;girls[2].c.head.rotation.y=Math.sin(t*0.5+1)*0.2-0.6;});
+  r.hot(-5.2,-1.2,1.9,()=>'Get baked with Fraser',()=>fraserTalk());
+  // Connor's DJ corner
+  r.b(2.6,0.95,0.9,L(0x1d1d1f),5.5,0.48,-5.3,true);[-0.6,0.6].forEach(dx=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.26,0.04,20),L(0x111111));p.position.set(5.5+dx,0.98,-5.3);r.g.add(p);});
+  [[3.6,-6.2],[7.4,-6.2]].forEach(([x,z])=>{r.b(0.9,1.8,0.8,L(0x151515),x,0.9,z,true);const c=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.04,16),L(0x333333));c.rotation.x=Math.PI/2;c.position.set(x,1.2,z+0.42);r.g.add(c);});
+  connor=r.npc(G.connorLook,5.5,-6.15,0,'stand');const cl=W.label('Connor',0,2.6,0,{max:30,k:0.75,fg:'#7dc9ff'});scene.remove(cl);connor.g.add(cl);cl.position.set(0,2.45,0);W.labels[W.labels.length-1].room='gobekli';
+  const disco=[r.light(0x4fa3ff,1.2,5.5,3.2,-3),r.light(0xff4fd0,1.0,3,3.2,-1)];
+  r.upd.push((dt,t)=>{connor.c.lArm.rotation.x=-1.2+Math.sin(t*6)*0.15;connor.c.rArm.rotation.x=-1.2-Math.sin(t*6)*0.15;connor.c.head.rotation.x=Math.abs(Math.sin(t*3.2))*0.25;disco.forEach((l,i)=>{l.color.setHSL((t*0.12+i/2)%1,1,0.55);});});
+  r.hot(5.5,-3.9,1.9,()=>GB.connorTilt?'Talk to Connor (he\'s tilted)':'Hang with Connor',()=>connorTalk());
+  // Auggie's door (back wall, centre)
+  r.b(1.2,2.3,0.1,L(0x6b4a2e),0,1.15,-6.94);const ad=textTex(["AUGGIE'S ROOM","KNOCK (OPSEC)"],{w:512,h:200,size:52,fg:'#1a0a0a',bg:'#f2ead6'});r.plane(1,0.4,ad,0,2.0,-6.87);
+  r.hot(0,-6.0,1.4,()=>"Auggie's room",()=>augDoor());
+  r.onEnter=()=>{GB.visited=true;G.complete('gobekli');setTimeout(()=>toast(pick(['Incense, banjo, and someone explaining the moon.','Somebody is barefoot. Everyone is barefoot.','The house smells like sage and Trader Joe\'s orange chicken.'])),700);};}
+
+/* ---------- Fraser ---------- */
+const FRASER=["You have the whole universe in your hands, and you can just give it to people. Like, right now. Here. Hit this.","Time isn't real, man. Except at Dulce. The Dulce line is very real.","I'm not tall. The ceiling is just humble.","Every person you pass on Trousdale is a whole galaxy, bro. Even the guy on the electric unicycle.","I don't own anything. The couch owns me. It's a reciprocal thing.","You ever look at Tommy Trojan and think, like, he's just holding space for all of us?","Money is just energy that forgot it was energy.","I dropped my midterm into the ocean. Metaphorically. And also literally, I was at Venice.","Gobekli Tepe is eleven thousand years old, man. This house is like a hundred. But spiritually? Same age.","Breathe in through your nose. Out through your heart. Not your mouth. Your heart."];
+const STOOP=["I don't listen to music. I listen to the silence between the notes.","I'm getting into film photography. Digital feels dishonest.","I've been reading Bukowski out here. Publicly. On purpose.","This banjo is the only authentic thing in Los Angeles.","I deleted Instagram. I'm only on Substack now. And Instagram.","I only smoke on stoops. Inside it's a habit. On a stoop, it's a ritual.","I'm writing a novel. It's just the word 'Jefferson' ten thousand times.","Honestly I'm not even a student. I just feel like one.","Do you ever feel like 30th Street is watching you? Like, lovingly?","My aura has been beige since September.","I'm in a band. We've never played. That's the concept.","Nobody really KNOWS Auggie Rose. You just experience him."];
+function fraserTalk(){const line=pick(FRASER);G.bubble(fraser,line.slice(0,34),4);
+  dlg('Fraser','Tall. Blonde. Barefoot. Never alone.',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>${esc(line)}</q></div><p class="note">The girls on the couch nod like he just said something profound. He might have.</p>`,[
+    {t:'Hit the joint',dis:!of21(),pr:of21()?'':'21+',fn:()=>{smoke();return'keep';}},
+    {t:'"Got anything stronger?" (mushrooms)',dis:!of21(),pr:of21()?'':'21+',fn:()=>{dlg('Fraser','',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>Two caps, man. Don't fight it. Whatever shows up, say hi to it.</q></div><p class="note">This is about a minute you can't skip.</p>`,[{t:'Eat them',gold:true,fn:()=>trip()},{t:'"Actually, I\'m good."',alt:true}]);return'keep';}},
+    ...(of21()?[]:[{t:'"I\'m not 21. Breathwork?"',fn:()=>{G.advance(20);S.energy=Math.min(100,S.energy+10);G.addSpirit(2);dlg('Fraser','Breathwork',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>Respect, man. In through the nose… out through the heart… You just got higher than me and you didn't even touch anything. Come to the stoop tonight.</q></div>`,[{t:'"Namaste?"',fn:invite}]);return'keep';}}]),
+    {t:'"Tell me about the universe."',fn:()=>{G.advance(10);G.addSpirit(0.5);dlg('Fraser','',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>${esc(pick(FRASER.filter(l=>l!==line)))}</q></div>`,[{t:'"Whoa."',fn:()=>{fraserTalk();return'keep';}},{t:'Back away slowly',alt:true}]);return'keep';}},
+    {t:'Leave',alt:true}]);}
+function smoke(){G.advance(25);GB.baked=S.gt+150;S.hunger=Math.max(0,S.hunger-18);S.energy=Math.max(0,S.energy-4);G.addSpirit(2);G.sfx('pour');
+  dlg('Fraser','Baked',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>There it is. You feel that? That's the universe noticing you. Also you're going to want a burrito. Come to the stoop tonight, man. The banjo guy is going to change your life. Or not. Both are fine.</q></div><p class="note">Baked for a couple of in-game hours. You're hungrier.</p>`,[{t:'"…Whoa."',gold:true,fn:invite}]);}
+function invite(){const h=G.hour();const was=GB.stoopDay;GB.stoopDay=h<1?day()-1:day();G.save();if(was!==GB.stoopDay)setTimeout(()=>G.text('Fraser','stoop party tonight on the gobekli porch. 8pm til the banjo breaks. bring your truest self (and a lighter)'),2500);}
+function stoopOn(){const h=G.hour(),d=day();return(d===GB.stoopDay&&h>=20)||(d===GB.stoopDay+1&&h<1);}
+G.stoopOn=stoopOn;
+// baked: soft, warm vision
+const oldPost=G.post;G.post=(dt,t)=>{if(S.gt<GB.baked&&S.buzz<1.9){const s=S.buzz;S.buzz=2.1+Math.sin(t*0.5)*0.2;oldPost(dt,t);S.buzz=s;}else oldPost(dt,t);};
+
+/* ---------- stoop party ---------- */
+let stoopDlg=false;
+function stoopParty(){if(!stoopOn()){toast('The stoop is empty. Just a single, symbolic cigarette butt.');return;}stoopDlg=true;G.onDlgClose=()=>{stoopDlg=false;};
+  const a=pick(STOOP),b=pick(STOOP.filter(x=>x!==a));
+  dlg('Stoop party','Gobekli Tepe porch · banjo playing',`<div class="who"><div class="av">☁</div><q>${esc(a)}</q></div><div class="who"><div class="av">☁</div><q>${esc(b)}</q></div><p class="note">Someone's playing banjo. Everyone's smoking. Everyone's saying something.</p>`,[
+    {t:'"That\'s so real."',fn:()=>{G.advance(15);G.addSpirit(1.5);toast('Everyone nods. You are now part of the scene.');stoopParty();return'keep';}},
+    {t:'"Have you considered being less performative?"',fn:()=>{G.advance(10);toast('Gasps. Then: "That\'s the most performative thing anyone\'s said tonight." Applause.');G.addSpirit(2);stoopParty();return'keep';}},
+    {t:'Bum a cigarette',dis:!of21(),pr:of21()?'':'21+',fn:()=>{G.advance(8);if(S.smoke){S.smoke.cigs++;}toast('Someone hands you a hand-rolled cigarette and says "it\'s organic." Press K to smoke.');stoopParty();return'keep';}},
+    {t:'Request "Wagon Wheel"',fn:()=>{toast('Banjo guy: "We don\'t do covers. We do interpretations." He plays Wagon Wheel.');G.addSpirit(1);stoopParty();return'keep';}},
+    {t:'Head out',alt:true}]);}
+// banjo (bluegrass roll in G) when you're near the porch during the party, or sitting in on it
+{const CH=[[196,247,294],[196,262,330],[220,294,370],[196,247,294]];const D=392;let acc=0,i=0;
+  G.hooks.push((dt)=>{if(!porchPos||!stoopOn()||P.inside==='gobekli'||(P.inside&&!stoopDlg))return;const d=stoopDlg?0:Math.hypot(P.pos.x-porchPos.x,P.pos.z-porchPos.z);if(d>32)return;
+    acc+=dt;if(acc<0.2)return;acc=0;const bar=Math.floor(i/16)%4,s=i%8;const ch=CH[bar];const f=[ch[0],ch[1],D,ch[2],ch[1],D,ch[0],D][s];const v=0.07*(1-d/34);G.xtone(f,0.4,'triangle',v);G.xtone(f*2,0.08,'sawtooth',v*0.25);i++;});}
+
+/* ---------- mushrooms: one unskippable psychedelic minute ---------- */
+const AUG_SKIN='#f1d1b5';
+function trip(){GB.trips++;G.closeDlg();G.setUI(true);G.timeRunsInUI=true;const keepEsc=G.actions.escape;G.actions.escape=()=>{};const tO=G.termOpen,tS=G.termScr;G.termOpen=true;G.termScr='NEWS';G.tripping=true;
+  const cv=document.createElement('canvas');cv.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;z-index:61;cursor:none';document.body.appendChild(cv);
+  const g=cv.getContext('2d');const fit=()=>{cv.width=Math.min(innerWidth,1400);cv.height=Math.round(cv.width*innerHeight/innerWidth);};fit();addEventListener('resize',fit);
+  const start=performance.now();let ybN=0,ybT=0,lastSay=0;const bubbles=new Array(100).fill(0);
+  const PHR=['you have the whole universe in your hands','and you can just give it to people','the Dulce line is a circle','Traveler knows','fight on… fight on… fight on…','the bricks are breathing','Leavey is open 24 hours because time is fake','everything is a circle, man'];
+  const say=t=>{try{if(S.snd===false||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.pitch=0.6+Math.random()*1.3;u.rate=0.8+Math.random()*0.8;u.volume=0.8;speechSynthesis.speak(u);}catch(e){}};
+  const augFig=(x,y,s,talk,k)=>{g.save();g.translate(x,y);g.scale(s,s);g.rotate(Math.sin(k)*0.15);g.fillStyle='#ffcc00';g.fillRect(-14,-6,28,30);g.fillStyle=AUG_SKIN;g.fillRect(-11,-30,22,22);g.fillStyle='#990000';g.fillRect(-13,-34,26,7);g.fillRect(-20,-31,9,4);
+    g.fillStyle='#1a1a1a';g.fillRect(-7,-23,4,4);g.fillRect(3,-23,4,4);g.fillRect(-5,-14,10,talk?6:2);g.restore();};
+  const loop=now=>{const el=(now-start)/1000;const W_=cv.width,H_=cv.height,cx=W_/2,cy=H_/2,t=el;
+    if(el<20||el>=40){// kaleidoscope / tunnel
+      g.fillStyle=`hsl(${(t*30)%360},70%,${el>=40?12:18}%)`;g.fillRect(0,0,W_,H_);
+      for(let w=0;w<12;w++){g.save();g.translate(cx,cy);g.rotate(w/12*Math.PI*2+t*0.3);if(w%2)g.scale(1,-1);
+        for(let k=0;k<7;k++){const r=60+k*55+Math.sin(t*2+k)*25;g.fillStyle=`hsla(${(t*60+k*40+w*15)%360},90%,60%,.55)`;g.beginPath();g.arc(r,Math.sin(t+k)*30,14+k*5+Math.sin(t*3+k)*6,0,7);g.fill();}
+        g.restore();}
+      if(el>=40){for(let k=0;k<14;k++){const rr=((t*120+k*70)%(Math.max(W_,H_)));g.strokeStyle=`hsla(${(k*25+t*50)%360},90%,60%,.6)`;g.lineWidth=6;g.beginPath();g.arc(cx,cy,rr,0,7);g.stroke();}
+        for(let e=0;e<9;e++){const ex=cx+Math.cos(e*0.7+t*0.4)*W_*0.35,ey=cy+Math.sin(e*1.3+t*0.3)*H_*0.33;const open=Math.abs(Math.sin(t*1.5+e));g.fillStyle='#fff';g.beginPath();g.ellipse(ex,ey,34,22*open+1,0,0,7);g.fill();g.fillStyle=`hsl(${(e*40+t*90)%360},90%,45%)`;g.beginPath();g.arc(ex,ey,12*open+1,0,7);g.fill();}}
+      const ph=PHR[Math.floor(t/3.2)%PHR.length];g.globalAlpha=0.5+0.5*Math.sin(t*2);g.fillStyle='#fff';g.font=`700 ${Math.round(W_/26)}px Georgia`;g.textAlign='center';g.fillText(ph,cx+Math.sin(t)*20,cy+Math.cos(t*0.8)*12);g.globalAlpha=1;}
+    else{// 100 Auggie Roses: "yo boss"
+      g.fillStyle=`hsl(${280+Math.sin(t)*30},60%,${10+Math.abs(Math.sin(t*4))*6}%)`;g.fillRect(0,0,W_,H_);
+      const cols=10,rows=10,cw=W_/cols,rh=(H_-60)/rows;
+      for(let i=0;i<100;i++){const c=i%cols,r=Math.floor(i/cols);const x=cw*(c+0.5)+Math.sin(t*3+i)*6,y=60+rh*(r+0.75)+Math.cos(t*4+i*0.7)*5;
+        if(bubbles[i]>0)bubbles[i]-=1/60;const talk=bubbles[i]>0;augFig(x,y,Math.min(cw,rh)/48,talk,t*4+i);
+        if(talk){g.fillStyle='#fff';g.font=`700 ${Math.max(9,Math.round(rh/6))}px Inter`;g.textAlign='center';g.fillText('yo boss',x,y-rh*0.62);}}
+      if(t-ybT>0.06){ybT=t;for(let k=0;k<3;k++){const j=Math.floor(Math.random()*100);if(bubbles[j]<=0){bubbles[j]=0.7;ybN++;}}}
+      if(t-lastSay>0.75){lastSay=t;say(pick(['yo boss','yo boss','yo, boss','YO BOSS','yo boss yo boss']));}
+      g.fillStyle='#ffcc00';g.font=`700 ${Math.round(W_/16)}px Oswald`;g.textAlign='center';g.globalAlpha=0.35+0.35*Math.abs(Math.sin(t*5));g.fillText('YO BOSS',cx,cy);g.globalAlpha=1;
+      g.font='700 18px Inter';g.fillStyle='#fff';g.fillText('yo boss × '+ybN,cx,34);}
+    if(el>57){g.fillStyle=`rgba(255,255,255,${(el-57)/3})`;g.fillRect(0,0,W_,H_);}
+    g.fillStyle='rgba(255,255,255,.6)';g.font='600 13px Inter';g.textAlign='right';g.fillText(Math.max(0,Math.ceil(60-el))+'s · you can\'t skip this',W_-14,H_-14);
+    if(el>=60){cv.remove();removeEventListener('resize',fit);try{window.speechSynthesis&&speechSynthesis.cancel();}catch(e){}G.actions.escape=keepEsc;G.termOpen=tO;G.termScr=tS;G.tripping=false;G.timeRunsInUI=false;G.setUI(false);
+      GB.baked=S.gt+200;S.energy=Math.max(0,S.energy-10);G.addSpirit(4);toast('You\'re back on the Gobekli Tepe floor. Fraser is holding your hand. "Welcome home, man."','big');
+      setTimeout(()=>{dlg('Fraser','After',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>A hundred of them? A hundred Auggies? …Yeah. That happens to everybody, man. Stoop party tonight. You need to be around people who get it.</q></div><p class="note">He counted ${ybN} "yo boss"es. You didn't.</p>`,[{t:'"Yo… boss."',gold:true,fn:invite}]);},900);return;}
+    requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+G.trip=trip;
+
+/* ---------- Auggie's room & pranks ---------- */
+const ar=G.room('augroom',"Auggie Rose's room",8,7,3.2,{floor:L(0x8a7a66),wall:L(0xd8d0c0),trim:L(0x6b4a2e),ceil:L(0xf2ead6)});
+const FURN=[],CRICKETS=[],ORANGES=[];
+{const r=ar;
+  const mk=(w,h,d,c,x,y,z)=>{const o=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(c));m.position.y=h/2;o.add(m);o.position.set(x,y,z);r.g.add(o);FURN.push({o,home:[x,z,0]});return o;};
+  const bed=mk(1.6,0.5,2.2,0x3d5a7a,-2.6,0,-1.9);const pil=new THREE.Mesh(new THREE.BoxGeometry(1,0.18,0.4),L(0xf2f2f2));pil.position.set(0,0.6,-0.85);bed.add(pil);
+  const desk=mk(1.6,0.78,0.7,0x6b4a2e,2.4,0,-2.9);const lap=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.03,0.36),L(0x222222));lap.position.set(0,0.8,0);desk.add(lap);
+  const papers=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.35),new THREE.MeshBasicMaterial({map:textTex(['OPSEC','(DRAFT 9)'],{w:256,h:180,size:52,fg:'#1a0a0a',bg:'#fff'})}));papers.rotation.x=-Math.PI/2;papers.position.set(-0.45,0.79,0);desk.add(papers);
+  mk(0.5,0.9,0.5,0x2a2a2a,2.3,0,-2.1);mk(1.2,1.1,0.55,0x8a5a3a,-3.3,0,1.6);mk(0.9,0.5,0.9,0x990000,1.9,0,1.6);mk(0.4,1.4,0.4,0xf2c230,3.4,0,1.9);
+  r.plane(1.2,1.6,textTex(['OPSEC','IS A','LIFESTYLE'],{w:256,h:340,size:52,fg:'#ffcc00',bg:'#1a1a1a'}),-1,1.8,-3.34);
+  r.plane(1.3,0.7,textTex(["ROCK & REILLY'S"],{w:512,h:260,size:60,fg:'#f4e6c0',bg:'#2a1a10',font:'Georgia,serif'}),3.84,1.9,0.4,-Math.PI/2);
+  r.plane(0.8,0.6,textTex(['TRAVELER','♥'],{w:256,h:190,size:56,fg:'#990000',bg:'#f2ead6'}),-3.84,1.8,-0.4,Math.PI/2);
+  r.light(0xfff0d0,1.0,0,2.9,0);
+  for(let i=0;i<14;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.03,0.12),L(0x3a2a10));c.visible=false;r.g.add(c);CRICKETS.push({m:c,x:(Math.random()-0.5)*7,z:(Math.random()-0.5)*6,ph:Math.random()*6,y:0});}
+  const OS=[[-2.6,0.62,-1.4],[2.3,0.95,-2.1],[-3.3,1.15,1.6],[0,3.05,0],[1.9,0.55,1.6],[2.9,0.82,-2.9],[-3.7,0.05,-3.2],[0.4,0.05,2.9],[3.4,1.45,1.9]];
+  OS.forEach(p=>{const o=new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8),L(0xff8a1a));o.position.set(p[0],p[1],p[2]);o.visible=false;r.g.add(o);ORANGES.push(o);});
+  r.upd.push((dt,t)=>{const cr=prankOn('crickets');CRICKETS.forEach(c=>{c.m.visible=cr;if(!cr)return;c.ph+=dt*(2+Math.random());const hop=Math.max(0,Math.sin(c.ph*3))*0.25;c.x=clamp(c.x+Math.cos(c.ph)*dt*0.4,-3.8,3.8);c.z=clamp(c.z+Math.sin(c.ph*0.7)*dt*0.4,-3.3,3.3);c.m.position.set(c.x,0.03+hop,c.z);c.m.rotation.y=c.ph;});
+    if(cr&&P.inside==='augroom'&&Math.random()<dt*1.6)G.chirp(0.04);
+    const or=prankOn('oranges');ORANGES.forEach(o=>o.visible=or);});
+  r.hot(0,0.4,2.6,()=>'Prank Auggie',()=>prankMenu());
+  r.onEnter=()=>applyFurniture();}
+// the room's built-in exit goes back into the house, not out to campus
+G.readyQ.push(()=>{const h=G.hotspots.find(h=>h.room==='augroom'&&h.x===ar.ox&&Math.abs(h.z-(ar.D/2-0.9))<0.01);if(h){h.label=()=>'Back to the house';h.fn=()=>backToHouse();}});
+function intoAugRoom(){G.fade(()=>{ar.out=gr.out;P.inside='augroom';P.pos.set(ar.ox,0,ar.D/2-2.2);P.vel.set(0,0,0);P.yaw=Math.PI;G.cam.cy=0;applyFurniture();toast("Auggie Rose's room. It smells like Axe and paranoia.");});}
+function backToHouse(){G.fade(()=>{P.inside='gobekli';P.pos.set(gr.ox,0,-5.3);P.vel.set(0,0,0);P.yaw=0;G.cam.cy=Math.PI;});}
+const augHome=()=>{const h=G.hour();return h>=2.5&&h<11;};
+function augDoor(){if(augHome()){dlg("Auggie's door",'Locked',`<p>You hear snoring. Then, very clearly, in his sleep: "…yo boss… opsec… the oranges…"</p><p class="note">Auggie's home from about 2:30am to 11am. The rest of the time he's at Rock's (or scheming).</p>`,[{t:'Wait until 11am',fn:()=>G.waitUntil(11)},{t:'Leave him be',alt:true}]);return;}
+  intoAugRoom();}
+const prankOn=k=>{const d=GB.pranks[k];return d!=null&&day()-d<=1;};
+function applyFurniture(){const moved=prankOn('furniture');FURN.forEach((f,i)=>{if(moved){const j=(i+2)%FURN.length;const h=FURN[j].home;f.o.position.set(h[0]*0.8+0.4,0,h[1]*0.8-0.3);f.o.rotation.y=(i%2?Math.PI/2:Math.PI)+(i*0.3);if(i===2)f.o.rotation.z=Math.PI;}else{f.o.position.set(f.home[0],0,f.home[1]);f.o.rotation.set(0,0,0);}});}
+const PRANKS={crickets:['Release a box of 200 crickets','$9 at the pet store on Vermont',9,'You open the box. They are everywhere instantly. Chirp.','there are CRICKETS in my room. dozens. they chirp in morse code. i checked. it spells "yo boss". this is a psy-op'],
+  furniture:['Move all of his furniture','Free. Takes a while.',0,'Bed by the door. Desk on the wrong wall. Chair upside down. Subtle.','all my furniture moved. every piece. 2 feet. classic government. they want me to think im crazy. im not crazy. yo boss'],
+  oranges:['Hide oranges all over the room','$7 bag from Trader Joe\'s',7,'One in the pillowcase. One on the ceiling fan. One in a shoe. Several in places he will never find.','found an orange in my pillowcase. and my shoe. and on the FAN. citrus is a known surveillance vector boss look it up. dont look it up they will know']};
+function prankMenu(){dlg("Auggie's room","He's at Rock's. Probably.",`<p>A mattress on a frame, a desk covered in printouts titled "OPSEC (DRAFT 9)", a coaster collection, and a framed photo of Traveler.</p><p class="note">Pranks last until Auggie "secures the perimeter" (about a day).</p>`,
+  Object.keys(PRANKS).map(k=>({t:prankOn(k)?PRANKS[k][0]+' ✓':PRANKS[k][0],pr:PRANKS[k][1],dis:prankOn(k),fn:()=>{doPrank(k);return'keep';}})).concat([{t:'Leave it',alt:true}]));}
+function doPrank(k){const p=PRANKS[k];if(p[2]&&G.debit)G.debit(p[2],'Prank supplies');G.advance(15);GB.pranks[k]=day();if(k==='furniture')applyFurniture();if(k==='crickets')G.chirp(0.07);G.addSpirit(2);
+  const first=!GB.pranked;GB.pranked=true;GB.lastGovText=S.gt;G.save();toast(p[3],'big');
+  setTimeout(()=>G.text('Auggie Rose',p[4]),first?9000:6000);if(first){setTimeout(()=>G.text('Auggie Rose','im being serious. the government has been testing my opsec. consistently. i will be calling you more. for security reasons'),20000);nextCall=performance.now()+75000;}
+  prankMenu();}
+// ongoing paranoia texts
+const GOV=['update: the government is still testing my opsec. consistently. like every day. its honestly impressive','i put tape on my door. if the tape moves i know. the tape moved. i moved it. testing the tape','do u think the CIA has a fruit division','fraser says "nobody moves anything man the desk moves itself". thats not a no','connor says he heard nothing. connor was DJing. connor is a suspect','sleeping in the bathtub tonight. bathtubs are a faraday cage. probably','they got to the crickets. the crickets work for them now','new opsec rule: i only eat fruit i peel myself. trust nothing with a rind'];
+G.hooks.push(()=>{if(!GB.pranked)return;if(S.gt-GB.lastGovText>240+((GB.lastGovText*7)%120)){GB.lastGovText=S.gt;G.text('Auggie Rose',pick(GOV));}});
+// one-minute prank calls (more often than his usual calls)
+const PCALL=["Yo boss. Somebody's been in my room. I'm not saying it's the government. I'm saying it's not NOT the government.","The crickets, boss. They chirp in Morse code. It spells 'yo boss.' Who taught them that? Not me. Probably me.","All my furniture moved. Two feet. Every piece. That's a message. That's a FEDERAL message.","I found an orange in my shoe. Citrus is a known surveillance vector. Don't look it up. They'll know you looked.","They're testing my OpSec. Consistently. It's like a midterm that never ends, boss.","Do you think the CIA has a Department of Oranges? Be honest. You'd tell me. Right?","I asked Fraser if he moved my desk. He said time isn't real. That is NOT an alibi.","If you hear chirping on this call, that's not me. That's them. Or the crickets. Same thing now.","I'm sleeping in the bathtub tonight. Faraday cage. Probably. I'm bringing an orange. For leverage.","Okay. I have to go secure the perimeter. The perimeter is my room. It's a small perimeter. Yo boss.","Wait, one more thing. Are YOU the government? …Haha. …Are you though. Yo boss.","Okay, bye. Love you. OpSec. Yo boss."];
+let nextCall=Infinity,callOn=false;
+function prankCall(){if(callOn||!G.isStarted()||G.tripping||$('dlg').classList.contains('on')||G.termOpen||P.inside==='rocks')return false;callOn=true;
+  const ring=setInterval(()=>{G.sfx('ding');setTimeout(()=>G.sfx('ding'),180);},1300);
+  dlg('Incoming call','Auggie Rose · about your room… his room',`<div style="text-align:center;padding:10px 0"><div class="av" style="width:96px;height:96px;margin:0 auto 10px;border-radius:50%;background:#990000;border:3px solid #ffcc00;display:grid;place-items:center;font:700 38px Oswald">AR</div><b style="font:700 24px Oswald">Auggie Rose</b><div class="note">mobile · this is about the pranks. he doesn't know it was you.</div></div>`,[
+    {t:'Answer',gold:true,fn:()=>{clearInterval(ring);G.onDlgClose=null;callScreen();return'keep';}},
+    {t:'Decline',alt:true,fn:()=>{clearInterval(ring);callOn=false;setTimeout(()=>G.text('Auggie Rose',pick(['declined. smart. phones are compromised. call me back from a different phone','ok text only. they cant read texts. (they can read texts)','u declined. are YOU the government boss'])),5000);}}]);
+  G.onDlgClose=()=>{clearInterval(ring);callOn=false;};return true;}
+function callScreen(){const total=60;let i=0;const start=performance.now();const keepEsc=G.actions.escape;G.actions.escape=()=>toast('Auggie: "Don\'t hang up. They can hear you hang up."');G.timeRunsInUI=true;
+  dlg('On call · Auggie Rose','One minute. Unskippable. He sounds out of breath.',`<div style="text-align:center"><div class="av" style="width:84px;height:84px;margin:4px auto 8px;border-radius:50%;background:#990000;border:3px solid #ffcc00;display:grid;place-items:center;font:700 32px Oswald">AR</div><div style="font:700 28px Oswald" id="pcT">0:00 / 1:00</div><p id="pcL" style="font-size:17px;min-height:78px;font-style:italic"></p><div class="note">*chirp* (in the background)</div></div>`);
+  const say=()=>{const el=$('pcL');if(el)el.textContent='"'+PCALL[Math.min(i,PCALL.length-1)]+'"';i++;for(let k=0;k<4;k++)setTimeout(()=>G.sfx('hic'),k*140);if(Math.random()<0.5)G.chirp(0.03);};say();
+  const tick=()=>{if(!$('pcT')){finish();return;}const el=(performance.now()-start)/1000;$('pcT').textContent='0:'+String(Math.floor(el)).padStart(2,'0')+' / 1:00';if(el>=i*(total/PCALL.length))say();
+    if(el>=total){finish();dlg('Call ended','1:00 with Auggie Rose',`<p>He hung up to "go eat all the oranges so they can't use them." You did this. You know you did this.</p>`,[{t:'Feel nothing',gold:true,fn:()=>G.addSpirit(1)}]);return;}requestAnimationFrame(tick);};
+  const finish=()=>{G.actions.escape=keepEsc;G.timeRunsInUI=false;callOn=false;};requestAnimationFrame(tick);}
+G.hooks.push(()=>{if(!GB.pranked||!G.isStarted())return;const now=performance.now();if(nextCall===Infinity)nextCall=now+120000;if(now<nextCall)return;nextCall=prankCall()?now+150000+Math.random()*90000:now+12000;});
+
+/* ---------- Connor ---------- */
+const SONGS=["That's Amore","Ain't That a Kick in the Head","Everybody Loves Somebody","Volare","Memories Are Made of This","Sway","Return to Me"];
+function connorTalk(){const tilted=GB.connorTilt;
+  dlg('Connor','DJ booth · Gobekli Tepe',`<div class="who"><div class="av" style="background:#2b3a55">CO</div><q>${tilted?'Oh, NOW you want to hang out. Cool. Cool cool cool. Watch your step out there. *chirp*':GB.connorDone?'Back for more? Dean Martin or the set. One minute minimum. You know the rules.':'Yo. Two options. We sing some Dean Martin, or you dance to my set. One minute minimum. I will know if you bail. And you do NOT want me to know.'}</q></div>`,[
+    {t:'Sing Dean Martin with him',gold:true,fn:()=>{sing();return'keep';}},
+    {t:'Dance to his set',fn:()=>{djDance();return'keep';}},
+    {t:'"Not right now, man."',alt:true,fn:()=>{if(!tilted)tilt('You said no to Connor.');}}]);}
+function tilt(why){if(GB.connorTilt)return;GB.connorTilt=true;GB.tiltAt=S.gt;G.save();G.sfx('err');toast(why+' Connor is tilted. He has dedicated his life to pranking you.','big');
+  setTimeout(()=>G.text('Connor','ok. noted. you have no idea what you just started. listen closely. *chirp*'),5000);nextSlip=performance.now()+45000;}
+function done(kind,score){GB.connorDone++;G.addSpirit(4);G.save();G.sfx('fanfare');
+  dlg('Connor','',`<div class="who"><div class="av" style="background:#2b3a55">CO</div><q>${GB.connorTilt?'Respect. Still pranking you though. That\'s a lifetime commitment.':kind==='sing'?(score>0.6?'Dino would be PROUD. That harmony? Chills. We\'re doing a residency.':'You were flat the whole time and I loved every second.'):(score>0.6?'You FELT that drop. I saw you feel it.':'You danced like nobody was watching. Everybody was watching.')}</q></div>`,[{t:'"Again sometime."',gold:true}]);}
+function sing(){let el=0,inBand=0,hold=false,fin=false;const song=pick(SONGS);const start=performance.now();
+  dlg('Dean Martin with Connor','"'+song+'" · hold Space (or press and hold) to raise your pitch',`<canvas id="mg" width="640" height="320"></canvas><div class="opts" style="flex-direction:row"><button class="btn" id="hold" style="flex:1">Hold to sing higher</button><button class="btn gold" id="fin" disabled>Finish (after 1:00)</button></div><p id="mgt">Stay in Connor's gold band. Bailing before a minute will tilt him.</p>`,[{t:'Stop singing',alt:true}]);
+  const cv=$('mg'),g=cv.getContext('2d');let y=160,vy=0;const tr=[];
+  const kd=e=>{if(e.code==='Space'){hold=true;e.preventDefault();}},ku=e=>{if(e.code==='Space')hold=false;};addEventListener('keydown',kd,true);addEventListener('keyup',ku,true);
+  const hb=$('hold');hb.onpointerdown=e=>{e.preventDefault();hold=true;};hb.onpointerup=hb.onpointerleave=()=>hold=false;
+  const cleanup=()=>{removeEventListener('keydown',kd,true);removeEventListener('keyup',ku,true);};
+  G.onDlgClose=()=>{cleanup();if(!fin){if(el<60)tilt('You stopped singing before a minute.');}};
+  $('fin').onclick=()=>{fin=true;cleanup();G.onDlgClose=null;done('sing',el>0?inBand/el:0);};
+  let last=performance.now(),noteT=0,chordT=0,ci=0;
+  const loop=now=>{if(!document.body.contains(cv))return;const dt=Math.min(0.05,(now-last)/1000);last=now;el=(now-start)/1000;
+    const target=160+Math.sin(el*0.9)*70+Math.sin(el*2.3)*25;vy+=(hold?-520:420)*dt;vy*=0.9;y=clamp(y+vy*dt,30,290);const ok=Math.abs(y-target)<26;if(ok)inBand+=dt;
+    tr.push([el,y,ok]);while(tr.length&&el-tr[0][0]>4)tr.shift();
+    noteT-=dt;if(hold&&noteT<=0){noteT=0.22;G.xtone(220+(290-y)*2.2,0.25,'sine',0.05);}chordT-=dt;if(chordT<=0){chordT=0.5;const C=[[262,330,392],[220,277,330],[294,349,440],[196,247,294]][Math.floor(ci/4)%4];ci++;C.forEach(f=>G.xtone(f/2,0.35,'triangle',0.03));}
+    g.fillStyle='#1c1426';g.fillRect(0,0,640,320);g.fillStyle='rgba(242,194,48,.25)';g.beginPath();for(let x=0;x<=640;x+=8){const te=el+(x-160)/160;const ty=160+Math.sin(te*0.9)*70+Math.sin(te*2.3)*25;x?g.lineTo(x,ty-26):g.moveTo(x,ty-26);}for(let x=640;x>=0;x-=8){const te=el+(x-160)/160;const ty=160+Math.sin(te*0.9)*70+Math.sin(te*2.3)*25;g.lineTo(x,ty+26);}g.closePath();g.fill();
+    g.fillStyle='#7dc9ff';for(const p of tr){g.globalAlpha=p[2]?0.9:0.35;g.fillRect(160-(el-p[0])*160,p[1]-3,4,6);}g.globalAlpha=1;g.beginPath();g.arc(160,y,9,0,7);g.fillStyle=ok?'#7fc65a':'#ff6b6b';g.fill();
+    g.fillStyle='#fff';g.font='700 22px Oswald';g.textAlign='left';g.fillText(Math.floor(el/60)+':'+String(Math.floor(el%60)).padStart(2,'0')+(el<60?' / 1:00 minimum':' ✓'),14,30);g.textAlign='right';g.fillText('In tune '+Math.round(el?inBand/el*100:0)+'%',626,30);
+    g.textAlign='center';g.font='italic 600 15px Georgia';g.fillStyle='#f2c230';g.fillText('♪ you and Connor croon "'+song+'" ♪',320,308);
+    if(el>=60&&$('fin').disabled){$('fin').disabled=false;toast('A full minute. Connor is beaming. Finish whenever.');}
+    requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+function djDance(){const lanes=['←','↓','↑','→'],LX=[200,280,360,440],HY=270;const notes=[];let t=0,hits=0,tot=0,fin=false,combo=0;let nextN=1;
+  dlg("Connor's set",'Arrow keys / WASD or tap the lanes',`<canvas id="mg" width="640" height="320"></canvas><div class="opts"><button class="btn gold" id="fin" disabled>Finish (after 1:00)</button></div><p id="mgt">Keep dancing for at least a minute. Leaving early will tilt him.</p>`,[{t:'Stop dancing',alt:true}]);
+  const cv=$('mg'),g=cv.getContext('2d');
+  const hit=l=>{let b=null,bd=0.17;for(const n of notes){if(n.l!==l||n.h||n.m)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;b=n;}}if(b){b.h=true;hits++;combo++;G.sfx('click');}else combo=0;};
+  const map={ArrowLeft:0,KeyA:0,ArrowDown:1,KeyS:1,ArrowUp:2,KeyW:2,ArrowRight:3,KeyD:3};G.mgKey=k=>{if(k in map)hit(map[k]);};
+  cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*640;let l=0,bd=1e9;LX.forEach((lx,i)=>{if(Math.abs(lx-x)<bd){bd=Math.abs(lx-x);l=i;}});hit(l);});
+  G.onDlgClose=()=>{G.mgKey=null;if(!fin&&t<60)tilt('You walked off the dance floor before a minute.');};
+  $('fin').onclick=()=>{fin=true;G.mgKey=null;G.onDlgClose=null;done('dance',tot?hits/tot:0);};
+  let last=performance.now(),beat=0;const loop=now=>{if(!document.body.contains(cv))return;const dt=Math.min(0.05,(now-last)/1000);last=now;t+=dt;
+    while(nextN<t+2){notes.push({t:nextN,l:Math.floor(Math.random()*4)});tot++;nextN+=0.45+Math.random()*0.3;}
+    beat-=dt;if(beat<=0){beat=0.48;G.xtone(55,0.22,'sine',0.25);G.xtone(110,0.05,'square',0.02);}
+    g.fillStyle='#0b0716';g.fillRect(0,0,640,320);for(let i=0;i<4;i++){g.fillStyle=`hsla(${(t*60+i*90)%360},80%,50%,.14)`;g.fillRect(LX[i]-32,0,64,320);}
+    g.strokeStyle='#ffcc00';g.lineWidth=3;g.beginPath();g.moveTo(150,HY);g.lineTo(490,HY);g.stroke();g.font='700 32px Inter';g.textAlign='center';
+    for(let i=0;i<4;i++){g.fillStyle='#ffffff44';g.fillText(lanes[i],LX[i],HY+12);}
+    for(const n of notes){if(n.h)continue;if(t-n.t>0.18)n.m=true;if(n.m)continue;const y=HY-(n.t-t)*260;if(y<-30)continue;g.fillStyle=['#ff4d6d','#4dd2ff','#7fc65a','#ffcc00'][n.l];g.fillText(lanes[n.l],LX[n.l],y+12);}
+    while(notes.length>60&&(notes[0].h||notes[0].m))notes.shift();
+    g.fillStyle='#fff';g.font='700 20px Oswald';g.textAlign='left';g.fillText(Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+(t<60?' / 1:00 minimum':' ✓'),14,28);g.textAlign='right';g.fillText('COMBO '+combo,626,28);
+    if(t>=60&&$('fin').disabled){$('fin').disabled=false;toast('A full minute. Connor points at you from the booth.');}
+    requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+G.connorTalk=connorTalk;
+
+/* ---------- Connor's revenge: crickets everywhere, banana peels ---------- */
+let nextChirp=0,nextSlip=Infinity,fall=0;const peels=[];
+const peelG=new THREE.TorusGeometry(0.13,0.045,6,10,Math.PI*1.2),peelM=L(0xf2d43a);
+G.hooks.push((dt)=>{const now=performance.now();if(GB.connorTilt&&G.isStarted()){
+    if(now>nextChirp){nextChirp=now+7000+Math.random()*11000;if(!G.tripping)G.chirp(0.035);}
+    if(nextSlip===Infinity)nextSlip=now+60000;
+    const ui=$('dlg').classList.contains('on');const moving=Math.hypot(P.vel.x,P.vel.z)>1.5;
+    if(now>nextSlip&&!ui&&!P.car&&!P.bike&&!P.climbing&&!P.swing&&moving&&!G.tripping){nextSlip=now+55000+Math.random()*75000;
+      const m=new THREE.Mesh(peelG,peelM);m.rotation.x=-Math.PI/2;m.position.set(P.pos.x,P.pos.y+0.03,P.pos.z);scene.add(m);peels.push({m,t:9});
+      P.vel.set(Math.sin(P.yaw)*5,4.2,Math.cos(P.yaw)*5);P.onG=false;P.squash=0.5;P.winded=1.6;fall=1.4;S.energy=Math.max(0,S.energy-2);G.sfx('err');
+      toast(pick(['You slip on a banana peel. Somewhere, Connor laughs.','BANANA PEEL. You go fully horizontal. A crowd applauds.','Another banana. Where are they COMING from. (Connor.)','You slip. A cricket chirps. Connor sends a single "🍌".']),'big');
+      if(Math.random()<0.4)setTimeout(()=>G.text('Connor','🍌'),3000);}}
+  if(fall>0&&G.playerG){fall-=dt;G.playerG.rotation.x=fall>0.5?-1.35*Math.min(1,(1.4-fall)*5):-1.35*fall/0.5;if(fall<=0)G.playerG.rotation.x=0;}
+  for(let i=peels.length-1;i>=0;i--){peels[i].t-=dt;if(peels[i].t<=0){scene.remove(peels[i].m);peels.splice(i,1);}}});
+
+/* ---------- place hooks ---------- */
+const prevAct=G.placeAct;G.placeAct=p=>{if(p.id==='gobekli'){if(P.bike){toast('Hop off the bike first (E).');return;}
+    if(stoopOn())dlg('Gobekli Tepe','1236 W 30th St',`<p>The porch is full. Banjo. Smoke. Somebody is saying "authentically" for the third time.</p>`,[{t:'Join the stoop party',gold:true,fn:()=>{stoopParty();return'keep';}},{t:'Go inside',fn:()=>G.enter('gobekli')},{t:'Leave',alt:true}]);
+    else G.enter('gobekli');return;}
+  prevAct(p);};
+G.placeVerb=(f=>p=>p.id==='gobekli'?(stoopOn()?'Gobekli Tepe · stoop party':'Enter Gobekli Tepe'):f(p))(G.placeVerb);
+}
+
+{
+'use strict';
+/* SHYAM: super drippy suit, only ever at Palms, Fertitta (Marshall) or Ministry of Coffee. Talks watches and AI.
+   Name a watch brand (Rolex doesn't count) and he gives you fashion sense; fail and the LARP is off the table.
+   LARP: run into Connor and Shyam together, pay $500, unlock Uber Black, then a surprise $1,000 omakase. */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp,pip,textTex,WD}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const L=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
+const of21=()=>S.char.age>=21;
+const SH=S.shyam=Object.assign({met:0,quizzed:false,drip:false,failed:false,brand:''},S.shyam||{});
+const LP=S.larp=Object.assign({done:false,uber:false,paid:true,declined:0},S.larp||{});
+G.missions.push(['shyam','Find Shyam','Shyam only shows up at Palms, Fertitta Hall or Ministry of Coffee. Talk watches. (Rolex doesn\'t count.)',null,0,10]);
+G.missions.push(['larp','LARP','Run into Connor and Shyam together and say yes.',null,0,15]);
+const LOOK={skin:2,hair:0,hs:0,shirtC:'#151a2b',pantsC:'#151a2b',hat:0,build:1};
+G.shyamLook=LOOK;
+function drip(c){const add=(w,h,d,col,x,y,z,parent)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),L(col));m.position.set(x,y,z);(parent||c.g).add(m);return m;};
+  add(0.16,0.3,0.02,0xf6f6f6,0,1.42,0.155);add(0.05,0.26,0.025,0xb8860b,0,1.38,0.17);add(0.08,0.05,0.02,0xd4af37,0.15,1.42,0.16);
+  [[-0.11,0.22],[0.11,-0.22]].forEach(([x,r])=>{const l=add(0.06,0.3,0.02,0x0b0e18,x,1.42,0.162);l.rotation.z=r;});
+  add(0.34,0.07,0.04,0x050505,0,0.2,0.17,c.head);add(0.15,0.06,0.17,0xd4af37,0,-0.55,0,c.lArm);
+  [c.lLeg,c.rLeg].forEach(l=>add(0.23,0.1,0.34,0x3a1a0a,0,-0.86,0.04,l));return c;}
+function nameTag(g,text,col,room){const nm=W.label(text,0,2.6,0,{max:room?30:60,k:0.75,fg:col});scene.remove(nm);g.add(nm);nm.position.set(0,2.5,0);if(room)W.labels[W.labels.length-1].room=room;}
+
+/* ---------- Shyam's schedule: Ministry mornings, Marshall afternoons, Palms nights ---------- */
+const SPOT={ministry:[1.9,0.6,Math.PI*0.85],marshall:[7.2,4.6,-2.3],palms:[-3.6,1.6,0.9]};
+function whereShyam(){const h=G.hour();if(h>=8&&h<13)return'ministry';if(h>=13&&h<19)return'marshall';if(h>=19||h<2)return'palms';return null;}
+const inst={};
+G.readyQ.push(()=>{for(const id in SPOT){const r=G.rooms[id];if(!r)continue;const s=SPOT[id];const n=r.npc(LOOK,s[0],s[1],s[2],'stand');drip(n.c);nameTag(n.g,'Shyam','#d4af37',id);inst[id]=n;
+    G.hotspots.push({room:id,r:2,pos:()=>n.g.visible?[r.ox+n.g.position.x,n.g.position.z]:[1e6,1e6],label:()=>'Talk to Shyam',fn:()=>shyamTalk()});}
+  G.hooks.push((dt,t)=>{const w=whereShyam();for(const id in inst){const n=inst[id];n.g.visible=w===id;if(n.g.visible){n.c.lArm.rotation.x=-1.0+Math.sin(t*0.7)*0.15;n.c.lArm.rotation.z=0.5;}}});});
+
+const WATCH=["A Patek is never yours. You just look after it for the next generation. I'm looking after mine at Ministry of Coffee.","The Royal Oak is a stainless steel watch that costs more than a car. That's the point. That's the whole point.","Everyone wants a Daytona. I want a Lange 1. Off-center dial. Asymmetry is confidence.","Grand Seiko Snowflake. The dial looks like fresh snow. In LA. That's the closest we get.","F.P. Journe makes about nine hundred watches a year. Rolex makes about a million. Do the math on taste.","If your watch has a battery, that's fine. If your watch has a SOUL, that's better.","A tourbillon is useless on your wrist. It was invented for pocket watches. I want two.","The strap is half the watch. Alligator for dinner, rubber for the Lyon Center, canvas for nothing."];
+const AI=["Scaling laws are just compound interest for intelligence. I'm long.","Everyone at Marshall is building an AI startup. Half of them are wrappers. The other half are wrappers with better decks.","Agents are the new interns. Except they don't get coffee. Yet.","Honestly, the models write better cover letters than I do. Mine still have more drip.","The real moat isn't the model. It's taste. You can't fine-tune taste.","My prediction: by graduation, half our homework is graded by AI that was trained on our homework.","I asked a model to rate my fit. It said 'immaculate.' I didn't need to ask. I wanted it in writing.","Compute is the new real estate. And I'm a landlord. Spiritually."];
+const SUIT=["Midnight navy, not black. Black is for waiters and funerals.","Half-canvassed. Working buttonholes. You only notice if you know. And I know.","The pocket square doesn't match the tie. It complements it. Big difference.","Tailored on Melrose. The tailor cried when I walked out. Happy tears."];
+const BRANDS=('patek philippe|patek|audemars piguet|audemars|ap|vacheron constantin|vacheron|a lange sohne|a lange und sohne|lange sohne|lange|richard mille|rm|omega|cartier|jaeger lecoultre|jaeger|jlc|iwc|breitling|tudor|tag heuer|tag|heuer|grand seiko|seiko|hublot|panerai|breguet|zenith|fp journe|f p journe|journe|casio|g shock|gshock|timex|swatch|longines|tissot|hamilton|citizen|chopard|piaget|blancpain|ulysse nardin|bulgari|bvlgari|h moser|moser|mb f|mbf|nomos|oris|bell ross|glashutte original|glashutte|girard perregaux|jacob co|rado|movado|fossil|apple watch|apple|garmin|shinola|sinn|doxa|baltic|christopher ward|frederique constant|raymond weil|corum|maurice lacroix|roger dubuis|greubel forsey|de bethune|laurent ferrier|czapek|kurono|credor|orient|bulova|mido|certina|ball|montblanc|hermes|chanel|swiss army|victorinox|invicta|daniel wellington|mvmt|tank|santos|nautilus|royal oak|speedmaster|seamaster').split('|');
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+function brandOf(s){const t=norm(s);if(!t)return null;if(/\brolex\b/.test(t))return'rolex';for(const b of BRANDS){if(t===b||t.startsWith(b+' ')||t.endsWith(' '+b)||(' '+t+' ').includes(' '+b+' '))return b;}return null;}
+function shyamTalk(){SH.met++;G.complete('shyam');
+  if(!SH.quizzed){quiz();return;}
+  const opener=SH.drip?pick(['My guy. The fit is fitting.','Look at you. I did that. You\'re welcome.','You\'re dressing like you know what a Lange is. I respect it.']):pick(['Oh. You again. Rolex energy.','We tried. It\'s fine. Not everyone is a watch person.','I can\'t talk long, my Uber Black is idling.']);
+  dlg('Shyam','In a suit. Always in a suit.',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${esc(opener)}</q></div>`,[
+    {t:'"Talk to me about watches."',fn:()=>{line(pick(WATCH));return'keep';}},
+    {t:'"What\'s the state of AI?"',fn:()=>{line(pick(AI));return'keep';}},
+    {t:'"Where\'s the suit from?"',fn:()=>{line(pick(SUIT));return'keep';}},
+    {t:'"Later, Shyam."',alt:true}]);}
+function line(t){G.advance(5);G.addSpirit(0.3);dlg('Shyam','',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${esc(t)}</q></div>`,[{t:'"Go on."',fn:()=>{shyamTalk();return'keep';}},{t:'"Later."',alt:true}]);}
+function quiz(){const LIM=20;
+  dlg('Shyam','Midnight-navy suit · gold watch · sunglasses indoors',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>Shyam. Pleasure. Before we go any further, I need to know who I'm talking to. Name a watch brand. Any brand. <b>Rolex doesn't count.</b> Everyone says Rolex.</q></div>
+    <input id="wb" type="text" maxlength="40" autocomplete="off" placeholder="A watch brand…" style="width:100%;padding:10px;font:600 15px Inter;border-radius:6px;border:2px solid #d4af37;background:#0b0e18;color:#fff"><div class="note" id="wbT">${LIM}s. He's looking at his watch. Obviously.</div>`,[
+    {t:'Say it',gold:true,fn:()=>{answer($('wb').value);return'keep';}},{t:'"Uh… I don\'t really…"',alt:true,fn:()=>{answer('');return'keep';}}]);
+  const inp=$('wb');setTimeout(()=>inp&&inp.focus(),60);inp.addEventListener('keydown',e=>{if(e.key==='Enter')answer(inp.value);});
+  const start=performance.now();let doneQ=false;const answer=v=>{if(doneQ)return;doneQ=true;judge(v);};
+  const tick=()=>{const el=$('wbT');if(!el||doneQ)return;const left=LIM-(performance.now()-start)/1000;if(left<=0){answer('');return;}el.textContent=Math.ceil(left)+'s. He\'s looking at his watch. Obviously.';requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+function judge(v){SH.quizzed=true;const b=brandOf(v||'');G.save();
+  if(b&&b!=='rolex'){SH.drip=true;SH.brand=v.trim();G.addSpirit(3);G.sfx('fanfare');G.save();
+    const snark=/apple|casio|g shock|gshock|timex|swatch|fossil|garmin|invicta|daniel wellington|mvmt/.test(b)?'…Okay. Technically, yes. I\'ll allow it. ':'';
+    dlg('Shyam','Fashion sense acquired',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${snark}${esc(v.trim())}. Okay. OKAY. You know things. Here's the secret: fit first, fabric second, watch third, confidence always. Stand up straight. There. Already better.</q></div><p class="note">Fashion boost: Looks +10, and people around campus will compliment your fits. Connor and Shyam might ask you to LARP.</p>`,[{t:'"Thanks, Shyam."',gold:true}]);
+    toast('Fashion sense acquired. You look… expensive.','big');return;}
+  SH.failed=true;G.sfx('err');G.save();
+  dlg('Shyam','',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${b==='rolex'?'I SAID not Rolex. That\'s like naming a car and saying "car."':v&&v.trim()?'"'+esc(v.trim())+'"? That is not a watch brand. That might be a cereal.':'Nothing? Not even a guess?'} …It's fine. We just live in different worlds. I don't think you're ready to LARP.</q></div><p class="note">No fashion boost, and the LARP is off the table.</p>`,[{t:'Walk away, watchless',alt:true}]);}
+G.shyamTalk=shyamTalk;
+
+/* ---------- drip: looks + compliments ---------- */
+if(G.looks){const L0=G.looks;G.looks=()=>L0()+(SH.drip?10:0);}
+const FITS=['"Yo, where\'s that fit from??"','"Okay, the fit is CRAZY today."','"Are you going to a gala or is this just Tuesday?"','"Drip check: passed."','"Bro dresses like he has a Bloomberg Terminal at home."','"I\'d let you pick my outfits. Respectfully."','"You look like you own a vineyard."','"The fit is fitting."','"Is that tailored? It\'s tailored. I can tell."','"Who\'s your stylist? Is it Shyam? It\'s Shyam, isn\'t it."'];
+let fitT=8;G.hooks.push((dt)=>{if(!SH.drip||S.undies||S.stinky||P.inside||P.car)return;fitT-=dt;if(fitT>0)return;const npcs=G.npcs||[],vis=G.npcVisN||0;
+  for(let i=0;i<vis;i++){const n=npcs[i];if(Math.hypot(n.x-P.pos.x,n.z-P.pos.z)<6){toast(pick(FITS));G.addSpirit(0.3);fitT=14+Math.random()*16;return;}}fitT=1;});
+
+/* ---------- Connor & Shyam, together, at random ---------- */
+let duo=null,duoNext=performance.now()+180000,duoUntil=0;
+function freeSpot(x,z){for(let k=0;k<40;k++){const a=k*2.4,d=k*0.5;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!W.nearBld(px,pz).some(j=>pip(px,pz,W.bld[j].p)))return[px,pz];}return[x,z];}
+G.readyQ.push(()=>{const c=drip(G.makeChar(LOOK)),k=G.makeChar(G.connorLook||{skin:0,hair:1,shirtC:'#2b3a55',pantsC:'#c9b48a'});scene.add(c.g);scene.add(k.g);nameTag(c.g,'Shyam','#d4af37');nameTag(k.g,'Connor','#7dc9ff');c.g.visible=k.g.visible=false;
+  duo={s:c,c:k,on:false,x:0,z:0};
+  G.hotspots.push({r:3,pos:()=>duo.on&&!P.inside?[duo.x,duo.z]:[1e6,1e6],label:()=>'Talk to Connor & Shyam',fn:()=>larpAsk()});
+  G.hooks.push((dt,t)=>{const now=performance.now();const can=G.isStarted()&&!SH.failed&&!LP.done&&!P.inside&&!P.car&&!G.tripping;
+    if(duo.on&&(now>duoUntil||!can||Math.hypot(P.pos.x-duo.x,P.pos.z-duo.z)>80)){duo.on=false;duoNext=now+300000+Math.random()*240000;}
+    if(!duo.on&&can&&now>duoNext&&!$('dlg').classList.contains('on')){const cy=G.cam.cy;const fx=-Math.sin(cy),fz=-Math.cos(cy);const sp=freeSpot(P.pos.x+fx*13,P.pos.z+fz*13);duo.x=sp[0];duo.z=sp[1];duo.on=true;duoUntil=now+150000;
+      toast('You spot Connor and Shyam together up ahead. They look like they\'re plotting something.','big');}
+    duo.s.g.visible=duo.c.g.visible=duo.on&&!P.inside;if(!duo.on)return;
+    const a=Math.atan2(P.pos.x-duo.x,P.pos.z-duo.z);duo.s.g.position.set(duo.x-0.6,0,duo.z);duo.c.g.position.set(duo.x+0.6,0,duo.z);duo.s.g.rotation.y=duo.c.g.rotation.y=a;
+    duo.c.rArm.rotation.x=-0.5+Math.sin(t*3)*0.4;duo.s.lArm.rotation.x=-1.0;duo.s.lArm.rotation.z=0.5;});});
+function larpAsk(){if(LP.done){toast('"Great LARP last time." Shyam checks his watch.');return;}
+  dlg('Connor & Shyam','Together. Plotting.',`<div class="who"><div class="av" style="background:#2b3a55">CO</div><q>Perfect timing. We're LARPing tonight.</q></div><div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>Live-action role play. Tonight we are three partners at a multi-strategy fund, closing a deal over dinner. Buy-in is five hundred. It's for the vibe. You in?</q></div><p class="note">Saying yes costs $500, even if you don't have it. It also unlocks Uber Black fast travel for the rest of the game.</p>`,[
+    {t:'"I\'m in. Let\'s LARP."',gold:true,fn:()=>{startLarp();}},
+    {t:'"Not tonight."',alt:true,fn:()=>{LP.declined++;duo.on=false;duoNext=performance.now()+360000;toast('"Your loss. The fund closes without you." They walk off in perfect sync.');}}]);}
+function startLarp(){LP.done=true;LP.uber=true;LP.paid=false;duo.on=false;S.money-=500;G.logTx&&G.logTx(-500,'LARP buy-in');G.sfx('coin');toast('−$500 · LARP buy-in','money');G.complete('larp');G.save();
+  setTimeout(()=>toast('Uber Black unlocked. Open your phone to fast travel in style.','big'),600);G.enter('omakase');}
+
+/* ---------- the restaurant ---------- */
+const om=G.room('omakase','Omakase 1880',16,12,3.6,{floor:L(0x2a1d14),wall:L(0x1a1410),trim:L(0xb08a4a),ceil:L(0x0f0b08)});
+let seatC=null,seatS=null,chef=null;
+{const r=om;const hin=L(0xe8d6b0);r.b(10,1.05,1,hin,0,0.53,-2.6,true);r.b(10.3,0.06,1.2,L(0xf2e6c9),0,1.08,-2.6);r.b(10,0.9,0.6,L(0x3a2a1a),0,1.5,-3.6);
+  for(let i=0;i<7;i++){const st=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.2,0.72,12),L(0x3a2a1a));st.position.set(-3.6+i*1.2,0.36,-1.7);r.g.add(st);}
+  for(let i=0;i<6;i++){const ln=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.55,12),L(0xffe2b0,{emissive:0xff9a3a,emissiveIntensity:0.6}));ln.position.set(-4+i*1.6,3.0,-1.2);r.g.add(ln);}
+  const sign=textTex(['OMAKASE 1880'],{w:1024,h:160,size:96,fg:'#d4af37',font:'Georgia, serif'});r.plane(5,0.8,sign,0,2.7,-5.84);
+  const plate=(x)=>{const p=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.04,0.25),L(0x1d1d1d));p.position.set(x,1.12,-2.3);r.g.add(p);[-0.12,0.05].forEach(o=>{const n=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.06,0.07),L(0xff7a6a));n.position.set(x+o,1.17,-2.3);r.g.add(n);});};[-1.2,0,1.2].forEach(plate);
+  r.light(0xffc890,1.2,0,3.2,-1);r.light(0xffb070,0.8,-5,3.2,3);r.light(0xffb070,0.8,5,3.2,3);
+  chef=r.npc({shirtC:'#f2f2f2',pantsC:'#1d1d1f',skin:1,hair:0,hs:2,hat:0},0,-3.3,0,'stand');const hat=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.12,0.36),L(0xf2f2f2));hat.position.set(0,0.4,0);chef.c.head.add(hat);
+  seatS=r.npc(LOOK,-1.2,-1.7,Math.PI,'sit');drip(seatS.c);seatC=r.npc(G.connorLook||{skin:0,hair:1,shirtC:'#2b3a55',pantsC:'#c9b48a'},1.2,-1.7,Math.PI,'sit');
+  r.hot(0,-0.6,1.8,()=>LP.paid?'Thank the chef':'Take your seat',()=>LP.paid?toast('The chef bows. "Arigatou gozaimasu."'):dinner(0));
+  r.onEnter=()=>{seatS.g.visible=seatC.g.visible=!LP.paid;if(!LP.paid)setTimeout(()=>dinner(0),900);};}
+G.readyQ.push(()=>{const h=G.hotspots.find(h=>h.room==='omakase'&&h.x===om.ox&&Math.abs(h.z-(om.D/2-0.9))<0.01);if(h){const f=h.fn;h.label=()=>LP.paid?'Go home':'Leave';h.fn=()=>{if(!LP.paid){toast('The host steps in front of the door. "Your party\'s check, sir."');bill();return;}goHome();};}});
+const COURSES=[['Bluefin otoro','The chef places it on your plate with tweezers. It melts. Shyam closes his eyes. "This is a ten-figure fish."','Connor: "So, gentlemen. The deal. Are we long or are we LONG?"'],
+  ['Hokkaido uni','Ocean butter. Connor orders "a round of sake for the partners."','Shyam: "Our LPs will be thrilled. Who are our LPs? Doesn\'t matter. They\'re thrilled."'],
+  ['A5 wagyu nigiri, torched','A flame, a sizzle, gold flakes. Connor films it. "For the fund\'s Instagram."','Connor: "Put it on the fund\'s card." Shyam: "Which fund?" Connor: "THE fund."'],
+  ['Ikura with gold leaf','The gold leaf is a "supplement." Nobody asks how much.','Shyam taps his watch: "We close at the next course."'],
+  ['Toro hand roll + sake bombs','Connor starts a chant. The chef allows it, once.','Everyone: "SAKE! SAKE! SAKE!"']];
+function dinner(i){if(LP.paid)return;if(i>=COURSES.length){wrapUp();return;}const c=COURSES[i];
+  if(of21()){G.drink(i>=3?1.1:0.7,'sake');}else{G.advance(15);}S.hunger=Math.min(100,S.hunger+12);
+  dlg('Omakase 1880','Course '+(i+1)+' of '+COURSES.length+' · LARPing as a fund partner',`<p><b>${esc(c[0])}.</b> ${esc(c[1])}</p><p>${esc(c[2])}</p>${of21()?'':'<p class="note">You\'re under 21: your "sake" is sparkling yuzu. The LARP continues.</p>'}`,[
+    {t:i<COURSES.length-1?'Next course':'"Gentlemen, I think we have a deal."',gold:true,fn:()=>{dinner(i+1);return'keep';}},
+    {t:'Stay in character: "Let\'s circle back post-close."',fn:()=>{G.addSpirit(1);toast('Shyam: "Love that. Very GP of you."');dinner(i+1);return'keep';}}]);}
+function wrapUp(){dlg('Omakase 1880','End of the night',`<p>Connor's phone rings. "Gotta take this, it's the Cayman office." Shyam stands up at the same exact moment. "I'll help him with the Cayman office."</p><p>They're gone. The waiter places a leather folder in front of you. Just you.</p>`,[{t:'Open the folder',gold:true,fn:()=>{bill();return'keep';}}]);
+  seatS.g.visible=seatC.g.visible=false;}
+function bill(){const items=[['Omakase × 3',585],['Sake flight × 3',135],['Sake bombs (Connor ordered)',90],['Gold leaf "supplement"',40],['Tax + 22% gratuity',150]];
+  dlg('The check','Omakase 1880 · party of 3',`<div class="list">${items.map(x=>`<div class="li"><span>${esc(x[0])}</span><b>${G.money(x[1])}</b></div>`).join('')}<div class="li"><b>TOTAL</b><b style="font:700 22px Oswald">$1,000.00</b></div></div><p class="note">You have ${G.money(Math.max(0,S.money))}${S.money<0?' (you\'re already in debt)':''}. The card reader does not care.</p>`,[
+    {t:'Pay $1,000',gold:true,fn:()=>{S.money-=1000;G.logTx&&G.logTx(-1000,'Omakase 1880 (LARP dinner)');LP.paid=true;G.sfx(S.money<0?'err':'coin');G.save();
+      dlg('Omakase 1880','Paid',`<p>${S.money<0?'Approved. Somehow. Your balance is now <b>'+'−'+G.money(-S.money)+'</b>. Cardinal Bank sends a concerned notification.':'Approved.'}</p><p>Your phone buzzes. Connor: "great LARP partner 🤝". Shyam: "the uber black is on me. forever."</p>`,[{t:'Go home',gold:true,fn:goHome}]);
+      setTimeout(()=>G.text('Shyam','that was a great close. uber black is unlocked on your phone. tell no one about the check'),5000);return'keep';}}]);}
+function goHome(){G.fade(()=>{G.exitRoom(true);const h=PL.home;P.pos.set(h.x+1.5,0,h.z+1.5);P.pos.y=G.groundAt(P.pos.x,P.pos.z,1);G.advance(40);toast('Your Uber Black drops you at your door. The driver says "rough close?"','big');});}
+
+/* ---------- Uber Black ---------- */
+function uberApp(){if(!LP.uber){dlg('Uber Black','Invite only',`<p>"Uber Black is available to verified partners."</p><p class="note">You are not a partner. (Somebody you know might have a LARP for you.)</p>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);return;}
+  const ps=WD.P.slice().sort((a,b)=>a.n.localeCompare(b.n));
+  dlg('Uber Black','Billed to Connor\'s account · forever',`<p class="note">Black Escalade, two minutes away. Pick a destination.</p><div class="list">${ps.map(p=>`<div class="li"><div class="t"><b>${esc(p.n)}</b><small>${Math.round(Math.hypot(p.x-(P.inside?G.roomOut().x:P.pos.x),p.z-(P.inside?G.roomOut().z:P.pos.z)))} m</small></div><button class="btn gold" data-ub="${esc(p.id)}">Ride</button></div>`).join('')}</div>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);
+  $('dlgB').querySelectorAll('[data-ub]').forEach(b=>b.onclick=()=>{const p=PL[b.dataset.ub];G.closeDlg();if(P.car){toast('You\'re driving. Park first.');return;}G.fade(()=>{G.teleport(p);G.advance(8);toast(pick(['Your Uber Black (driver: Marco) glides up to ','The Escalade drops you at ','Water bottle, aux cord, silence. Arrived: '])+p.n+'.','big');});});}
+G.extraApps=(G.extraApps||[]).concat([['uber','Uber Black']]);G.appHandlers=Object.assign(G.appHandlers||{},{uber:uberApp});
+
+/* ---------- debt shows up in the HUD ---------- */
+G.hooks.push(()=>{const el=$('money');if(!el)return;if(S.money<0){el.textContent='−$'+Math.ceil(-S.money);el.style.color='#ff6b6b';}else if(el.style.color)el.style.color='';});
 }
 
 </script>
