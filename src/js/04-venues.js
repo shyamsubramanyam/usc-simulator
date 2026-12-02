@@ -34,7 +34,7 @@ function room(id,name,Wd,D,H,mats){const ox=7000+RI*90;RI++;const g=new THREE.Gr
   r.npc=(o,x,z,yaw,pose)=>{const c=G.makeChar(o);c.g.position.set(x,0,z);c.g.rotation.y=yaw;g.add(c.g);const n={c,g:c.g,pose,ph:Math.random()*6,x,z,yaw};if(pose==='sit'){c.lLeg.rotation.x=c.rLeg.rotation.x=-1.45;c.g.position.y=-0.12;}r.npcs.push(n);return n;};
   r.label=(text,x,y,z)=>{const s=W.label(text,ox+x,y,z,{max:30,k:0.8});s.userData.room=id;W.labels[W.labels.length-1].room=id;return s;};
   rooms[id]=r;return r;}
-G.rooms=rooms;
+G.rooms=rooms;G.room=room;
 G.roomCollide=p=>{const r=rooms[P.inside];if(!r)return;const rr=0.35;p.x=clamp(p.x,r.ox-r.W/2+rr,r.ox+r.W/2-rr);p.z=clamp(p.z,-r.D/2+rr,r.D/2-rr);
   for(const b of r.blocks){if(p.x>b[0]-rr&&p.x<b[2]+rr&&p.z>b[1]-rr&&p.z<b[3]+rr){const dl=p.x-(b[0]-rr),dr=b[2]+rr-p.x,du=p.z-(b[1]-rr),dd=b[3]+rr-p.z;const m=Math.min(dl,dr,du,dd);if(m===dl)p.x=b[0]-rr;else if(m===dr)p.x=b[2]+rr;else if(m===du)p.z=b[1]-rr;else p.z=b[3]+rr;}}};
 G.roomClampCam=w=>{const r=rooms[P.inside];if(!r)return;w.x=clamp(w.x,r.ox-r.W/2+0.3,r.ox+r.W/2-0.3);w.z=clamp(w.z,-r.D/2+0.3,r.D/2-0.3);w.y=clamp(w.y,0.5,r.H-0.3);};
