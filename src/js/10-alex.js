@@ -42,6 +42,7 @@ function talk(where){const j=todayJeans();const rush=where==='out'?pick(RUSH):pi
     {t:'"Honestly? A little too tight."',fn:()=>answer('honest',j)},
     {t:'"Weren\'t those the same ones from yesterday?"',fn:()=>answer('same',j)},
     {t:'"Bold choice."',fn:()=>answer('bold',j)},
+    {t:'Fight Alex',fn:()=>{G.fightAnyone('Alex Garcia',{shirt:'#f2f2f2',skin:'#c68c5e',pants:todayJeans()[1]},{quips:['NOT THE JEANS!','I\'M LATE FOR THIS!','WATCH THE DENIM!'],onEnd:w=>{AX.aff+=w?-2:1;toast(w?'Alex: "You ripped my jeans. These were the good ones."':'Alex wins, checks his jeans, and speed-walks off. Still late.');}});return'keep';}},
     {t:'"Why don\'t you ever answer my texts?"',fn:()=>{dlg('Alex Garcia','',`<div class="who"><div class="av">AG</div><q>${esc(pick(["I saw them! I was going to answer. Then I was in a rush. I'm always in a rush. You know this.","My phone's at 3%. It's always at 3%. It's a lifestyle.","I reply in my head. Does that count? It counts.","I left you on read as a form of respect. Trust."]))}</q></div>`,[{t:'"Sure, Alex."',alt:true}]);}}]);}
 function answer(k,j){const same=AX.lastJeansAnswer&&AX.lastJeansDay===day()-1&&todayJeans()[0]===JEANS[(Math.max(0,day()-1)*7)%JEANS.length][0];let line,d;
   if(k==='hype'){line=pick(["That's what I needed to hear. Okay. Okay! I'm late. Bye.","Thank you. Somebody gets it.","You're right. I look incredible. I have to go."]);d=1;}
