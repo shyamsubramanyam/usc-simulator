@@ -43,6 +43,7 @@ function shyamTalk(){SH.met++;G.complete('shyam');
     {t:'"Talk to me about watches."',fn:()=>{line(pick(WATCH));return'keep';}},
     {t:'"What\'s the state of AI?"',fn:()=>{line(pick(AI));return'keep';}},
     {t:'"Where\'s the suit from?"',fn:()=>{line(pick(SUIT));return'keep';}},
+    {t:'Fight Shyam',fn:()=>{G.fightAnyone('Shyam',{shirt:'#151a2b',skin:'#c68c5e',pants:'#151a2b'},{hp:110,quips:['NOT THE SUIT!','THIS IS TAILORED!','LICENSE TO BILL!','MIND THE WATCH!'],onEnd:w=>toast(w?'Shyam straightens his tie. "You wrinkled the canvas. Unforgivable. Respect."':'Shyam wins without loosening his tie.')});return'keep';}},
     {t:'"Later, Shyam."',alt:true}]);}
 function line(t){G.advance(5);G.addSpirit(0.3);dlg('Shyam','',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${esc(t)}</q></div>`,[{t:'"Go on."',fn:()=>{shyamTalk();return'keep';}},{t:'"Later."',alt:true}]);}
 function quiz(){const LIM=20;

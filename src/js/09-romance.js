@@ -35,7 +35,9 @@ G.hooks.push(()=>{if(R.gymDay!=null&&day()-R.gymDay>4&&R.gym>0){R.gym-=1;R.gymDa
 const actors={};
 function freeSpot(x,z){for(let k=0;k<40;k++){const a=k*2.4,d=2+k*0.35;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!W.nearBld(px,pz).some(j=>W.pip(px,pz,W.bld[j].p)))return[px,pz];}return[x+2,z+2];}
 function where(id){const h=G.hour();for(const s of PEOPLE[id].spots){if(h>=s[0]&&h<s[1])return s[2];}return null;}
-G.readyQ.push(()=>{for(const id in PEOPLE){const p=PEOPLE[id];const c=G.makeChar(p.look);c.g.visible=false;scene.add(c.g);const nm=W.label(p.first,0,2.5,0,{max:40,k:0.7,fg:'#ff8fb8'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.45,0);actors[id]={c,g:c.g,at:null,ph:Math.random()*6};
+function mkActor(id){const p=PEOPLE[id];const c=G.makeChar(p.look);c.g.visible=false;scene.add(c.g);const nm=W.label(p.first,0,2.5,0,{max:40,k:0.7,fg:'#ff8fb8'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.45,0);actors[id]={c,g:c.g,at:null,ph:Math.random()*6};
+  G.hotspots.push({r:2.4,pos:()=>actors[id].g.visible?[actors[id].g.position.x,actors[id].g.position.z]:[1e6,1e6],label:()=>(R.date&&R.date.active&&R.date.who===id?'Start your date with ':R.people[id].met?'Talk to ':'Say hi to ')+p.first,fn:()=>approachWrap(id)});}
+G.readyQ.push(()=>{for(const id in PEOPLE){if(actors[id])continue;const p=PEOPLE[id];const c=G.makeChar(p.look);c.g.visible=false;scene.add(c.g);const nm=W.label(p.first,0,2.5,0,{max:40,k:0.7,fg:'#ff8fb8'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.45,0);actors[id]={c,g:c.g,at:null,ph:Math.random()*6};
     G.hotspots.push({r:2.4,pos:()=>actors[id].g.visible?[actors[id].g.position.x,actors[id].g.position.z]:[1e6,1e6],label:()=>(R.date&&R.date.active&&R.date.who===id?'Start your date with ':R.people[id].met?'Talk to ':'Say hi to ')+p.first,fn:()=>approachWrap(id)});}
   G.hooks.push((dt,t)=>{for(const id in actors){const a=actors[id];const dateHere=R.date&&R.date.who===id&&R.date.active;const pl=dateHere?R.date.place:where(id);if(!pl||P.inside||(R.gf&&R.gf!==id&&false)){a.g.visible=false;a.at=null;continue;}
       a.g.visible=true;if(a.at!==pl){a.at=pl;const q=PL[pl];const sp=freeSpot(q.x+(id.length%3)-1,q.z+3);a.g.position.set(sp[0],0,sp[1]);}
@@ -53,7 +55,7 @@ const REPLY={
  meh:['She smiles politely. "Ha. Yeah."','"Mm. Okay."','She checks her phone, then looks back. "Sorry. What?"'],
  bad:['She stares at you for a long second. "…No."','"Wow. Okay. I have to go."','She turns to her friend. "Did you hear that?"']};
 const FAV={maya:{genuine:1.1,funny:1,compliment:0.8},sofia:{genuine:1,funny:1.2,compliment:0.9},leila:{genuine:1.2,funny:0.8,compliment:0.9},ava:{genuine:1,funny:1.1,compliment:1.1}};
-function odds(id,kind){const st=R.people[id];const base={genuine:0.55,funny:0.5,compliment:0.45,cringe:0.04}[kind];let o=base*(FAV[id][kind]||1)+rizz()/220+(looks()-50)/250+st.aff/400;
+function odds(id,kind){const st=R.people[id];const base={genuine:0.55,funny:0.5,compliment:0.45,cringe:0.04}[kind];let o=base*((FAV[id]||{})[kind]||1)+rizz()/220+(looks()-50)/250+st.aff/400;
   if(S.buzz>3)o-=0.15;if(S.hangover)o-=0.05;if(S.stinky)o=-1;if(R.gf&&R.gf!==id)o-=0.25;return clamp(o,0,0.95);}
 function approach(id){const p=PEOPLE[id],st=R.people[id];
   if(S.stinky){dlg(p.name,'',`<div class="who"><div class="av">${p.first[0]}</div><q>Oh my god. Is that… you? I'm going to need you to stand downwind.</q></div>`,[{t:'Retreat with dignity',alt:true}]);st.aff=Math.max(-20,st.aff-5);return;}
@@ -61,13 +63,13 @@ function approach(id){const p=PEOPLE[id],st=R.people[id];
   if(!st.met){st.met=true;toast('You met '+p.name+'. '+p.year+', '+p.major+'.');}
   talk(id,0,0);}
 function talk(id,round,score){const p=PEOPLE[id],st=R.people[id];
-  const opts=[['genuine',pick(LINES.genuine[id])],['funny',pick(LINES.funny)],['compliment',pick(LINES.compliment[id])],['cringe',pick(LINES.cringe)]].sort(()=>Math.random()-0.5);
+  const opts=[['genuine',pick(LINES.genuine[id]||GEN_G)],['funny',pick(LINES.funny)],['compliment',pick(LINES.compliment[id]||GEN_C)],['cringe',pick(LINES.cringe)]].sort(()=>Math.random()-0.5);
   const head=round===0?(st.aff>40?'"Hey you!"':st.aff>10?'"Oh, hi again."':'She glances up.'):'';
   dlg(p.name,p.year+' · '+p.major+' · '+heart(st.aff),`<div class="who"><div class="av">${p.first[0]}</div><q>${esc(head||'…')}</q></div><p class="note">${esc(p.bio)} Rizz ${rizz()} · Looks ${looks()}</p>`,
    opts.map(([k,line])=>({t:line,fn:()=>{const o=odds(id,k);const r=Math.random();let res,d;if(k==='cringe'){res='bad';d=-8;R.rizz=Math.max(0,R.rizz-1);}else if(r<o){res='good';d=6+Math.round(rizz()/20);R.rizz=Math.min(90,R.rizz+1.2);}else if(r<o+0.3){res='meh';d=1;}else{res='bad';d=-4;}
-     st.aff=clamp(st.aff+d,-30,100);score+=d;const line=res==='good'?pick(REPLY.good[id]):pick(REPLY[res]);G.advance(3);
+     st.aff=clamp(st.aff+d,-30,100);score+=d;const line=res==='good'?pick(REPLY.good[id]||GEN_R):pick(REPLY[res]);G.advance(3);
      if(res==='bad'&&k==='cringe')st.cool=S.gt+120;
-     after(id,round,score,line,res);return'keep';}})).concat([{t:'Wrap it up',alt:true,fn:()=>{st.lastTalk=day();}}]));}
+     after(id,round,score,line,res);return'keep';}})).concat([{t:'Pick a fight (bad idea)',alt:true,fn:()=>{st.aff=Math.max(-30,st.aff-35);if(R.gf===id){R.gf=null;toast('You picked a fight with your girlfriend. You are now single.','big');}G.fightAnyone(p.first,{shirt:(p.look.shirtC||'#990000'),skin:'#f1d1b5'},{onEnd:w=>toast(p.first+' blocks your number. Correctly.')});return'keep';}},{t:'Wrap it up',alt:true,fn:()=>{st.lastTalk=day();}}]));}
 function after(id,round,score,line,res){const p=PEOPLE[id],st=R.people[id];const opts=[];
   if(res!=='bad'&&round<2)opts.push({t:'Keep the conversation going',fn:()=>{talk(id,round+1,score);return'keep';}});
   if(!st.num&&res!=='bad')opts.push({t:'Ask for her number',fn:()=>{askNumber(id);return'keep';}});
@@ -112,11 +114,11 @@ const TOPIC={maya:/code|bug|hack|computer|cs|viterbi|tabs|spaces|python|java|app
 const CRINGE=/u up|send pics|nudes|rate (my|me)|jawline|mew|daddy|my wife|sexy|hot girl|wyd 🥵|alpha|sigma male|looksmax/i;
 function classify(id,v){const t=v.toLowerCase();if(CRINGE.test(t))return'cringe';if(/what are we|define the relationship|\bdtr\b|are we (a thing|dating|exclusive)/i.test(t))return'dtr';
   if(/(coffee|dulce|dinner|drinks|date|hang|tonight|this weekend|tomorrow|wanna go|want to go|get food)/i.test(t))return'plan';
-  if(TOPIC[id].test(t)||/\?$/.test(t))return'genuine';if(/(lol|lmao|haha|😂|💀|joke|traveler|tommy|fight on|bruin)/i.test(t))return'funny';if(/(cute|pretty|beautiful|miss you|thinking about you|had fun|:\)|♥|❤)/i.test(t))return'sweet';return t.length>140?'meh':'genuine';}
+  if((TOPIC[id]||/zzzz/).test(t)||/\?$/.test(t))return'genuine';if(/(lol|lmao|haha|😂|💀|joke|traveler|tommy|fight on|bruin)/i.test(t))return'funny';if(/(cute|pretty|beautiful|miss you|thinking about you|had fun|:\)|♥|❤)/i.test(t))return'sweet';return t.length>140?'meh':'genuine';}
 function replyTo(id,txt,res){const t=(txt||'').toLowerCase();const p=PEOPLE[id];
   if(res==='bad')return pick(['…ok','that\'s a lot','are you okay','why would you say that','👀','i\'m gonna pretend i didn\'t see that']);
   if(t.length>140)return pick(['that\'s a paragraph','ok i read all of that. respect','tl;dr? jk. kind of']);
-  if(TOPIC[id].test(t)){const R2={maya:['ok you actually get it. it was a race condition btw','tabs. obviously. we can still be friends','come to the hackathon this weekend, i need a team member who can hold a conversation'],sofia:['ok off the record? yes. on the record? also yes','i\'m putting that in my column (anonymously)','dulce at 9? i\'ll rate your order'],leila:['long duration, short attention span. that\'s my thesis','ok you\'re the first person to text me about credit spreads and mean it','lyon at 6am. if you\'re serious'],ava:['wait you know that band??','i\'m playing friday. come. sit in the front. don\'t clap on 1 and 3','ok your music taste is a green flag']};return pick(R2[id]);}
+  if(TOPIC[id]&&TOPIC[id].test(t)){const R2={maya:['ok you actually get it. it was a race condition btw','tabs. obviously. we can still be friends','come to the hackathon this weekend, i need a team member who can hold a conversation'],sofia:['ok off the record? yes. on the record? also yes','i\'m putting that in my column (anonymously)','dulce at 9? i\'ll rate your order'],leila:['long duration, short attention span. that\'s my thesis','ok you\'re the first person to text me about credit spreads and mean it','lyon at 6am. if you\'re serious'],ava:['wait you know that band??','i\'m playing friday. come. sit in the front. don\'t clap on 1 and 3','ok your music taste is a green flag']};return pick(R2[id]);}
   if(/dulce|burrito/.test(t))return pick(['omg dulce. yes','the dulce line is a lifestyle','are you buying']);
   if(/rock'?s|rock and reilly|reilly/.test(t))return pick(['is auggie there','rock\'s on a tuesday? bold','only if you keep auggie away from me']);
   if(/traveler|tommy|fight on|bruin|ucla/.test(t))return pick(['FIGHT ON','beat the bruins obviously','traveler is my favorite person on campus']);
@@ -160,6 +162,10 @@ G.hooks.push(()=>{if(!R.gf)return;const id=R.gf,st=R.people[id];const t=R.dms[id
   if(st.aff<35){dmIn(id,'i think we should talk. i don\'t think this is working.');toast('You and '+PEOPLE[id].first+' broke up.','big');R.gf=null;st.aff=20;st.dates=0;}
   for(const o in R.people){if(o===id)continue;const p=R.people[o];if(p.dates>(p.seenDates||0)){p.seenDates=p.dates;if(Math.random()<0.6){toast(PEOPLE[id].first+' found out about your date with '+PEOPLE[o].first+'.','big');dmIn(id,'so. '+PEOPLE[o].first+'? wow.');st.aff-=50;}}}});
 
+const GEN_G=['"What are you studying? You look like you\'re mid-something."','"Okay, what\'s your favorite spot on campus? Wrong answers only."','"How\'s your week actually going?"'];
+const GEN_C=['"I like your style. Genuinely."','"You have a really good laugh."'];
+const GEN_R=['They laugh. "Okay, you\'re funny."','"Ha. Okay. I like that."','They actually stop walking. "Tell me more."'];
+G.rom={PEOPLE,R,approach:id=>approachWrap(id),addPerson:(id,d)=>{if(PEOPLE[id])return id;PEOPLE[id]={name:d.name,first:d.first,handle:'@'+d.first.toLowerCase()+'.'+(id.length*7%97),year:d.year,major:d.major,likes:[],look:d.look||{},spots:[],bio:d.bio||('A '+d.year+' studying '+d.major+'. You met on Trousdale.')};R.people[id]=Object.assign({aff:0,met:false,num:false,dates:0,no:0,lastTalk:-1,cool:0},R.people[id]||{});mkActor(id);return id;}};
 /* ---------- looksmaxxing ---------- */
 function looksApp(){const d=day();const cutAge=R.cut?d-R.cut:null;
   dlg('Glow-up','Looks '+looks()+' · Rizz '+rizz(),`<div class="list">

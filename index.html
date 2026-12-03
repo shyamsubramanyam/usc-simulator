@@ -479,7 +479,7 @@ const save=()=>{try{localStorage.setItem('uscsim1',JSON.stringify(S));}catch(e){
 GAME.S=S;GAME.save=save;
 
 /* ---------- characters ---------- */
-function makeChar(o){const g=new THREE.Group();const M=c=>new THREE.MeshLambertMaterial({color:c});
+function makeChar(o){o=o||{};const g=new THREE.Group();const M=c=>new THREE.MeshLambertMaterial({color:c});
   const bw=[0.86,1,1.16][o.build??1];const skin=M(o.skinC||SKIN[o.skin??1]),sh=M(o.shirtC||SHIRT[o.shirt??0][1]),pa=M(o.pantsC||PANTS[o.pants??0][1]),hr=M(o.hairC||HAIR[o.hair??0]),shoe=M(0x262626);
   const mk=(w,h,d,m,x,y,z,p)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;(p||g).add(b);return b;};
   const pivot=(x,y,z)=>{const p=new THREE.Group();p.position.set(x,y,z);g.add(p);return p;};
@@ -567,12 +567,13 @@ actions.Space=()=>{if(PLY.car)return;if(PLY.bike){if(PLY.onG){PLY.vel.y=5.8;PLY.
 function tryJump(){if(PLY.jumpBuf>0&&(PLY.onG||PLY.coyote>0||PLY.climbing)){PLY.vel.y=7.6;PLY.onG=false;PLY.climbing=false;PLY.coyote=0;PLY.jumpBuf=0;GAME.sfx&&GAME.sfx('jump');}}
 actions.KeyB=()=>{if(PLY.car)return;if(PLY.inside){toast('No bikes indoors.');return;}if(PLY.bike)return;const f=camFwd();bike.position.set(PLY.pos.x+f.z*1.4,groundAt(PLY.pos.x,PLY.pos.z,PLY.pos.y),PLY.pos.z-f.x*1.4);bike.rotation.y=PLY.yaw;PLY.bikeHead=PLY.yaw;bike.visible=true;toast('Bike delivered. Press E to ride.');};
 function swingAnchor(){const hv=new THREE.Vector3(PLY.vel.x,0,PLY.vel.z);const base=hv.lengthSq()>16?hv.normalize().lerp(camFwd(),0.35).normalize():camFwd();const o=PLY.pos.clone().add(new THREE.Vector3(0,1.6,0));const q=new THREE.Vector3();let best=null,bs=1e9;
-  for(const yo of[0,0.3,-0.3,0.6,-0.6,0.95,-0.95])for(const el of[0.85,1.05,0.65,1.25,0.45]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
-    for(let r=4;r<115;r+=1){q.copy(o).addScaledVector(d,r);let hitB=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hitB=true;break;}}
-      if(hitB){const score=r*(1+Math.abs(yo)*0.9)-(q.y-o.y)*0.5;if(q.y>o.y+5&&score<bs){bs=score;best=q.clone().addScaledVector(d,-0.6);}break;}}if(best&&yo===0)break;}
-  return best;}
+  for(const yo of[0,0.35,-0.35,0.7,-0.7,1.1,-1.1,1.6,-1.6,2.2,-2.2])for(const el of[0.85,0.6,1.1,0.4]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
+    for(let r=4;r<90;r+=1.2){q.copy(o).addScaledVector(d,r);let hb=null;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hb=b;break;}}
+      if(hb){const top=Math.max(q.y,hb.h-0.3);const a=q.clone().addScaledVector(d,-0.6);a.y=top;const score=r*(1+Math.abs(yo)*0.7)-(top-o.y)*0.6;if(top>o.y+5&&score<bs){bs=score;best=a;}break;}}}
+  if(best)return best;
+  const fw=base.clone();const a=o.clone().addScaledVector(fw,16);a.y=o.y+20;return a;}
 const hook=new THREE.Mesh(new THREE.SphereGeometry(0.18,8,6),new THREE.MeshBasicMaterial({color:0xffcc00}));hook.visible=false;scene.add(hook);
-actions.KeyR=()=>{if(PLY.car){GAME.radio&&GAME.radio();return;}if(PLY.inside||PLY.bike)return;const a=swingAnchor();if(!a){toast('Nothing to attach to. Aim at a building.');GAME.sfx&&GAME.sfx('err');return;}
+actions.KeyR=()=>{if(PLY.car){GAME.radio&&GAME.radio();return;}if(PLY.inside||PLY.bike)return;const a=swingAnchor();
   const L=PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)).distanceTo(a);PLY.swing={a,L:Math.max(4,L*0.97),t:0};const wasG=PLY.onG;PLY.onG=false;PLY.climbing=false;rope.visible=true;hook.visible=true;hook.position.copy(a);if(wasG){PLY.vel.y=Math.max(PLY.vel.y,7.5);PLY.pos.y+=0.1;}GAME.sfx&&GAME.sfx('swing');};
 actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;hook.visible=false;const sp=PLY.vel.length();if(sp>1){const d=PLY.vel.clone().normalize();PLY.vel.addScaledVector(d,3.5);}PLY.vel.y+=4.5;if(PLY.vel.length()>34)PLY.vel.setLength(34);if(sp>14)GAME.sfx&&GAME.sfx('jump');}};
 actions.KeyQ=()=>{if(PLY.inside||PLY.bike||PLY.car)return;const a=swingAnchor();if(!a){toast('Nothing to zip to.');return;}if(PLY.swing){PLY.swing=null;}const d=a.clone().sub(PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)));const L=d.length();d.normalize();PLY.vel.copy(d).multiplyScalar(Math.min(26,8+L*0.6));PLY.vel.y+=2;PLY.onG=false;PLY.zip={a,t:0.55};rope.visible=true;hook.visible=true;hook.position.copy(a);GAME.sfx&&GAME.sfx('swing');};
@@ -583,7 +584,7 @@ actions.KeyV=()=>{PLY.fp=!PLY.fp;};
 actions.KeyH=()=>{S.keys=!S.keys;$('keys').style.display=S.keys?'':'none';};
 function useBike(){if(PLY.bike){PLY.bike=false;PLY.pos.x+=Math.cos(PLY.bikeHead)*0.9;PLY.pos.z-=Math.sin(PLY.bikeHead)*0.9;return true;}
   if(bike.visible&&bike.position.distanceTo(PLY.pos)<2.4&&!PLY.inside){PLY.bike=true;PLY.bikeSpd=0;PLY.steer=0;PLY.lean=0;bike.rotation.z=0;PLY.bikeHead=bike.rotation.y;return true;}return false;}
-GAME.useBike=useBike;GAME.bike=bike;
+GAME.useBike=useBike;GAME.bike=bike;GAME.swingAnchor=swingAnchor;
 
 /* ---------- update ---------- */
 const tmp=new THREE.Vector3();
@@ -1641,7 +1642,7 @@ const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const CLASSES=[{id:'fin',name:'Corporate Finance',days:[1,3],start:600,dur:80,place:'jff'},{id:'law',name:'Business Law',days:[2,4],start:840,dur:80,place:'popovich'},{id:'stats',name:'Business Statistics',days:[5],start:540,dur:110,place:'jff'}];
 S.acad=Object.assign({att:0,miss:0,log:{}},S.acad||{});
 const A=S.acad;
-function gpa(){const rate=(A.att+7)/(A.att+A.miss+8);return clamp(3.05+(rate-0.75)*1.8+Math.min(S.know,40)*0.012,1.8,4.0);}
+function gpa(){const rate=(A.att+7)/(A.att+A.miss+8);return clamp(3.05+(rate-0.75)*1.8+Math.min(S.know,40)*0.012+(S.story&&S.story.exam!=null?(S.story.exam-0.7)*0.7:0),1.8,4.0);}
 G.gpa=gpa;
 function current(){const d=dow(),m=mod();return CLASSES.find(c=>c.days.includes(d)&&m>=c.start-10&&m<=c.start+c.dur);}
 function next(){for(let k=0;k<8;k++){const d=(dow()+k)%7;for(const c of CLASSES.slice().sort((a,b)=>a.start-b.start)){if(!c.days.includes(d))continue;if(k===0&&mod()>c.start+c.dur)continue;return{c,k};}}return null;}
@@ -1751,6 +1752,8 @@ function talk(i,pn){if(S.stinky){dlg(pn.name,'',`<div class="who"><div class="av
    {t:'Toss the football around (10 min)',fn:()=>{G.advance(10);G.addSpirit(1);const r=Math.random();say(i,pn,r<0.4?'Nice spiral!':r<0.8?'I caught that. Barely.':'…Sorry about your face.');return'keep';}},
    {t:known?'"See you around."':'Swap numbers',fn:()=>{if(!known){S.friends.push(pn.name+i);G.addSpirit(1);toast(pn.name+' added to your contacts.');setTimeout(()=>G.text&&G.text(pn.name,pick(['hey it\'s '+pn.name+' from Trousdale!','this is '+pn.name+'. Fight On lol','saved u in my phone as "Trousdale person"'])),20000);}}},
    ...(G.bagHolders&&G.bagHolders.has(i)?[{t:'"Is that a Goyard?"',fn:()=>{say(i,pn,pick(["It's real. (It is not real.)","My cousin got it in Paris. My cousin has never been to Paris.","It's vintage. Vintage means Santee Alley, right?","Shh. Don't look at the stitching.","Everyone on Trousdale has one. That's how you know it's real. Statistically."]));return'keep';}}]:[]),
+   {t:'Flirt (start the dating path)',fn:()=>{const id='npc'+i;const look={skin:i%5,hair:(i*2)%6,hs:i%4,shirt:i%6,pants:i%5,build:i%3};G.rom&&G.rom.addPerson(id,{name:pn.name+' '+['Kim','Patel','Lopez','Nguyen','Smith','Rossi','Okafor','Haddad','Cohen','Tanaka'][i%10],first:pn.name,year:pn.year,major:pn.major,look});G.rom&&G.rom.approach(id);return'keep';}},
+   {t:'Start a fight',alt:true,fn:()=>{G.fightAnyone(pn.name,{shirt:['#990000','#ffcc00','#f2f2f2','#1d1d1f','#9b9b9b','#1f2d4d'][i%6],skin:['#f1d1b5','#e0b18e','#c68c5e','#8d5a3b','#5a3a26'][(i*3)%5]},{onEnd:w=>toast(w?pn.name+' taps out. "Okay okay. FIGHT ON, jeez."':pn.name+' wins and walks off to class like nothing happened.')});return'keep';}},
    {t:'Bye',alt:true}]);}
 function say(i,pn,line){dlg(pn.name,pn.year+' · '+pn.major,`<div class="who"><div class="av">${esc(pn.name[0])}</div><q>${esc(line)}</q></div>`,[{t:'Keep talking',fn:()=>{talk(i,pn);return'keep';}},{t:'Bye',alt:true}]);}
 
@@ -1871,13 +1874,14 @@ function redeem(how){setStage(4);G.complete('augvillain');S.rel.auggie=(S.rel.au
 
 /* ---------- FIGHT MINIGAME ---------- */
 function fight(o){const boss=!!o.boss;const st={me:100,au:boss?130:100,ph:'idle',t:0,wind:0,dir:0,open:0,msg:'',done:false,dodge:0,block:0,hitFlash:0,auFlash:0,cool:1.2,quip:''};
-  dlg(boss?'Showdown at Rock\'s':'Fight outside Rock\'s','A/D dodge · S block · Space/J punch',`<canvas id="mg" width="640" height="480"></canvas><div class="opts" style="flex-direction:row;flex-wrap:wrap;margin-top:8px"><button class="btn" data-k="KeyA">◀ Dodge</button><button class="btn" data-k="KeyS">Block</button><button class="btn" data-k="KeyD">Dodge ▶</button><button class="btn gold" data-k="Space">Punch</button></div><p id="mgt">Watch his wind-up. Dodge the other way, or block. Punch when he's open.</p>`);
-  const cv=$('mg'),g=cv.getContext('2d');const drunk=Math.min(S.buzz,7);const aDrunk=boss?3:5;
-  const QUIPS=['YO BOSS!','OPSEC!','FOR ROCK\'S!','I\'M A FOUR-BEER GUY!','TRAVELER GIVE ME STRENGTH!','THIS IS FOR THE STOOL!'];
+  const NAME=(o.name||'Auggie Rose');const SHIRT=o.shirt||'#ffcc00',SKIN=o.skin||'#f1d1b5',CAP=o.cap===undefined?'#990000':o.cap,PANTS=o.pants||'#b59f7a';
+  dlg(o.title||(boss?'Showdown at Rock\'s':'Fight outside Rock\'s'),'A/D dodge · S block · Space/J punch',`<canvas id="mg" width="640" height="480"></canvas><div class="opts" style="flex-direction:row;flex-wrap:wrap;margin-top:8px"><button class="btn" data-k="KeyA">◀ Dodge</button><button class="btn" data-k="KeyS">Block</button><button class="btn" data-k="KeyD">Dodge ▶</button><button class="btn gold" data-k="Space">Punch</button></div><p id="mgt">Watch his wind-up. Dodge the other way, or block. Punch when he's open.</p>`);
+  const cv=$('mg'),g=cv.getContext('2d');const drunk=Math.min(S.buzz,7);const aDrunk=o.drunk!=null?o.drunk:boss?3:5;const HP0=o.hp||(boss?130:100);st.au=HP0;
+  const QUIPS=o.quips||['YO BOSS!','OPSEC!','FOR ROCK\'S!','I\'M A FOUR-BEER GUY!','TRAVELER GIVE ME STRENGTH!','THIS IS FOR THE STOOL!'];
   const key=k=>{if(st.done)return;if(k==='KeyA'||k==='ArrowLeft'){st.dodge=-1;st.dt=0.35;}else if(k==='KeyD'||k==='ArrowRight'){st.dodge=1;st.dt=0.35;}else if(k==='KeyS'||k==='ArrowDown'){st.block=0.4;}
     else if(k==='Space'||k==='KeyJ'||k==='Enter'){if(st.open>0){const dmg=(boss?9:12)+Math.round(Math.random()*5);st.au=Math.max(0,st.au-dmg);st.auFlash=0.2;G.sfx('dart');st.msg='HIT! −'+dmg;if(st.au<=0)end(true);}else{st.msg='Whiff.';st.me=Math.max(0,st.me-2);}}};
   G.mgKey=key;$('dlgB').querySelectorAll('[data-k]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();key(b.dataset.k);});
-  function end(w){st.done=true;st.msg=w?'AUGGIE IS DOWN. The bouncer steps in.':'YOU\'RE DOWN. The bouncer steps in.';$('mgt').textContent=w?'You win. Nobody is proud of this, but you win.':'Auggie wins this round.';G.sfx(w?'cheer':'err');
+  function end(w){st.done=true;st.msg=w?NAME.toUpperCase()+' IS DOWN. '+(o.ref||'The bouncer steps in.'):'YOU\'RE DOWN. '+(o.ref||'The bouncer steps in.');$('mgt').textContent=w?'You win. Nobody is proud of this, but you win.':NAME+' wins this round.';G.sfx(w?'cheer':'err');
     setTimeout(()=>{G.mgKey=null;G.closeDlg();o.onEnd&&o.onEnd(w);},2200);}
   let last=performance.now();
   const loop=now=>{if(!document.body.contains(cv)){G.mgKey=null;return;}const dt=Math.min(0.05,(now-last)/1000);last=now;st.t+=dt;
@@ -1892,9 +1896,9 @@ function fight(o){const boss=!!o.boss;const st={me:100,au:boss?130:100,ph:'idle'
     if(o.where==='rocks'){g.fillStyle='#2a1a10';g.fillRect(0,170,640,40);g.fillStyle='#ffcc00';g.font='700 18px Oswald';g.fillText("ROCK & REILLY'S",250,196);}else{g.fillStyle='#0b1428';g.fillRect(0,0,640,170);g.fillStyle='#ffd890';g.fillRect(70,60,26,40);g.fillRect(540,40,22,60);}
     const ax=320+(st.ph==='wind'?st.dir*-18:0)+Math.sin(st.t*2)*6*aDrunk/4,ay=300;
     // auggie
-    const sway=Math.sin(st.t*1.4)*0.08;g.save();g.translate(ax,ay);g.rotate(st.ph==='trip'?0.5:sway);g.fillStyle=st.auFlash>0?'#fff':'#ffcc00';g.fillRect(-40,-150,80,95);g.fillStyle='#b59f7a';g.fillRect(-36,-55,30,85);g.fillRect(6,-55,30,85);
-    g.fillStyle='#f1d1b5';g.fillRect(-26,-205,52,52);g.fillStyle='#990000';g.fillRect(-30,-215,60,16);g.fillRect(-30,-206,-24,8);
-    g.fillStyle='#f1d1b5';const wind=st.ph==='wind';const armL=wind&&st.dir===-1?-70:wind&&st.dir===0?-30:-56,armR=wind&&st.dir===1?70:wind&&st.dir===0?30:56;g.fillRect(armL-10,-150+(wind?-30:0),20,60);g.fillRect(armR-10,-150+(wind?-30:0),20,60);
+    const sway=Math.sin(st.t*1.4)*0.08;g.save();g.translate(ax,ay);g.rotate(st.ph==='trip'?0.5:sway);g.fillStyle=st.auFlash>0?'#fff':SHIRT;g.fillRect(-40,-150,80,95);g.fillStyle=PANTS;g.fillRect(-36,-55,30,85);g.fillRect(6,-55,30,85);
+    g.fillStyle=SKIN;g.fillRect(-26,-205,52,52);if(CAP){g.fillStyle=CAP;g.fillRect(-30,-215,60,16);g.fillRect(-30,-206,-24,8);}
+    g.fillStyle=SKIN;const wind=st.ph==='wind';const armL=wind&&st.dir===-1?-70:wind&&st.dir===0?-30:-56,armR=wind&&st.dir===1?70:wind&&st.dir===0?30:56;g.fillRect(armL-10,-150+(wind?-30:0),20,60);g.fillRect(armR-10,-150+(wind?-30:0),20,60);
     g.fillStyle='#1a1a1a';g.fillRect(-14,-186,8,8);g.fillRect(6,-186,8,8);g.fillRect(-12,-168,24,5);g.restore();st.auFlash-=dt;
     if(st.ph==='wind'){g.fillStyle='#ff4040';g.font='700 46px Oswald';g.textAlign='center';g.fillText(st.dir===-1?'◀ !':st.dir===1?'! ▶':'!! ↑ !!',ax,90);g.font='600 14px Inter';g.fillStyle='#fff';g.fillText(st.dir===0?'Haymaker: dodge either way':'Dodge '+(st.dir===-1?'RIGHT (D)':'LEFT (A)'),ax,112);}
     if(st.quip&&st.ph==='wind'){g.fillStyle='#fff';g.fillRect(ax+60,40,170,34);g.fillStyle='#1a0a0a';g.font='700 15px Inter';g.textAlign='left';g.fillText(st.quip,ax+68,63);}
@@ -1902,11 +1906,18 @@ function fight(o){const boss=!!o.boss;const st={me:100,au:boss?130:100,ph:'idle'
     g.fillStyle=st.hitFlash>0?'#ff6b6b':'#e0b18e';const fx=st.dodge*90;g.fillRect(150+fx,400-(st.block>0?60:0),70,80);g.fillRect(420+fx,400-(st.block>0?60:0),70,80);st.hitFlash-=dt;
     if(st.open>0){g.fillStyle='#7fc65a';g.font='700 26px Oswald';g.textAlign='center';g.fillText('OPEN, PUNCH!',320,140);}
     // HP
-    g.textAlign='left';g.fillStyle='#fff';g.font='700 16px Oswald';g.fillText('YOU',16,26);g.fillText('AUGGIE ROSE'+(boss?' · VILLAIN MODE':''),360,26);
-    g.fillStyle='#333';g.fillRect(16,34,260,14);g.fillRect(360,34,264,14);g.fillStyle='#7fc65a';g.fillRect(16,34,260*st.me/100,14);g.fillStyle='#ff4d4d';g.fillRect(360,34,264*st.au/(boss?130:100),14);
+    g.textAlign='left';g.fillStyle='#fff';g.font='700 16px Oswald';g.fillText('YOU',16,26);g.fillText(NAME.toUpperCase()+(boss?' · BOSS':''),360,26);
+    g.fillStyle='#333';g.fillRect(16,34,260,14);g.fillRect(360,34,264,14);g.fillStyle='#7fc65a';g.fillRect(16,34,260*st.me/100,14);g.fillStyle='#ff4d4d';g.fillRect(360,34,264*st.au/HP0,14);
     if(st.msg){g.fillStyle='#ffcc00';g.font='700 20px Oswald';g.textAlign='center';g.fillText(st.msg,320,460);}
     requestAnimationFrame(loop);};requestAnimationFrame(loop);}
 G.augFight=fight;
+/* fight anyone: shared consequences */
+G.fightAnyone=(name,look={},opts={})=>{if(S.stinky&&Math.random()<0.5){toast(name+' refuses to touch you. You smell.');return;}
+  const night=G.hour()>=21||G.hour()<3;const where=P.inside?(G.roomName?G.roomName():'inside'):'campus';
+  fight({name,shirt:look.shirt,skin:look.skin,cap:look.cap===undefined?null:look.cap,pants:look.pants,hp:opts.hp||90,drunk:opts.drunk!=null?opts.drunk:(night?3:1),quips:opts.quips||['SQUARE UP!','FIGHT ON (AT YOU)!','THIS IS FOR TROUSDALE!','I DID BOXING CLASS AT LYON!'],title:'Fight: '+name,ref:P.inside?'Someone pulls you two apart.':'A DPS officer jogs over.',
+    onEnd:w=>{S.fights=(S.fights||0)+1;if(w)S.fightWins=(S.fightWins||0)+1;G.addSpirit(w?1:-2);
+      if(!P.inside&&Math.random()<0.45){S.money-=75;G.logTx&&G.logTx(-75,'DPS citation (fighting)');toast('DPS: "Fighting on campus? That\'s a $75 citation and a talking-to."','big');}
+      opts.onEnd&&opts.onEnd(w);G.save();}});};
 
 /* ---------- random "Yo Boss" OpSec calls (answering = 5-minute unskippable call) ---------- */
 const CALL=["Yo boss. Yo BOSS. You there? Okay. Good. Don't say my name. OpSec.","Are you somewhere private? Like actually private. Not Leavey private.","So I've been thinking a lot about operational security. OpSec. You know what that is? It's when you… secure… the operations.","Rule one of OpSec: never tell anyone the rules of OpSec. I have now broken rule one. That's on me, boss.","I put my phone in the freezer last night. For OpSec. It's still in there. I'm calling you from a different phone. Don't ask whose.","Real talk, yo boss. Do you think Traveler knows things? Like… horse knowledge?","I've been tracking the Dulce line. It's a psy-op, boss. The line IS the product.","I changed my Wi-Fi name to 'Surveillance Van 4.' Now I'm worried the real surveillance van is offended.","Okay. Codewords. 'Burrito' means yes. 'Double burrito' means no. 'Triple burrito' means I'm hungry. Triple burrito.","If anyone asks, I was at Rock's. If anyone ELSE asks, I was at Rock's. That's the beauty of it, boss. It's always true.","I've got a guy at Ministry of Coffee. He doesn't know he's my guy. That's next-level OpSec.","Boss. Boss. You're breathing really loud. Is that a wire? …Oh, that's just your breathing. Okay. Carry on.","I'm drafting a memo. Subject line: Yo Boss. Body: also Yo Boss. It's a short memo. It's a powerful memo.","Do you think Tommy Trojan has a burner phone? Where would he keep it. The shield. It's in the shield.","I tried to encrypt the group chat. Now nobody can read it. Including me. Mission accomplished?","You ever walk down Trousdale and feel like the lamp posts are listening? Fight On, lamp posts. I see you.","New policy: I only pick up numbers I DON'T know. Known numbers are compromised. You're compromised, boss. But I love you.","I'm not saying I'm in witness protection. I'm saying my name is Auggie Rose. …Wait. That's my real name. Abort.","Hold on, someone's at the door. …It's a DoorDash. False alarm. Or IS it. It is. It's my fries.","Security question: how many Heismans in Heritage Hall? …Eight? Okay, you're really you. Phew.","Biometric verification. Say 'Fight On.' …Close enough. Access granted.","I had a dream the Coliseum was a giant OpSec bunker. Then I woke up and it was still a stadium. Disappointing, boss.","Okay I'm getting off track. Where was I. OpSec. Right. Never say where you are. I'm at Rock's, by the way.","Yo boss, I'm putting you on hold. …Okay I'm back. I never put you on hold. That was a test. You passed.","I've been practicing my villain laugh. Heh. HEH. Mwah-ha. No. That one's a sneeze. I'll keep working.","Yo boss, do you think pigeons on McCarthy Quad are real? I'm not saying they're not. I'm asking.","I bought a fake mustache for OpSec. Then I lost it. So now somewhere out there, a mustache knows my secrets.","They should teach OpSec at Marshall. Like a whole class. 'Yo Boss 101.' Prerequisites: none. Snacks: required.","Here's my five-year plan, boss. Year one: OpSec. Year two: more OpSec. Year three: a boat. Years four and five: classified.","You know what the problem with Leavey is? Too many windows. Every window is a vulnerability. Doheny gets it. Big walls.","Remember: if someone says 'yo boss' to you and it's not me? Run. That's an imposter. Unless it's me. Then don't run.","I'm going to start speaking in code. Bloop. Bloop bloop. …That meant 'hello.' I don't have the rest of the code yet.","Boss, I counted. I've said 'yo boss' more times today than I've said my own name. Is that a cry for help? Yo boss.","I tried to whisper at Rock's for OpSec. The bartender thought I was ordering. I now have three waters. Hydration arc.","Fun fact: the Spirit of Troy is loud ON PURPOSE. Nobody can eavesdrop on a drumline. Genius. Military-grade genius.","I've labeled all my folders 'TAXES' so nobody opens them. Including my taxes. I haven't opened my taxes, boss.","Is your phone on airplane mode? No? Mine is. Then how am I calling you? …Great question. I'll get back to you.","Okay. Last thing. Very important. Are you listening? …I forgot. It'll come to me. Yo boss.","It came to me. The thing was: Fight On. That was the whole thing. Okay, it wasn't. But it's true.","Alright boss, I'm hanging up in thirty seconds. For OpSec, I'm not going to tell you which thirty seconds.","Still here. Still OpSec. You're doing great. I'm doing great. Traveler is doing great, probably.","Okay. For real this time. Yo boss. Yo boss. …Yo. Boss. Okay bye. Love you. OpSec."];
@@ -1976,7 +1987,9 @@ G.hooks.push(()=>{if(R.gymDay!=null&&day()-R.gymDay>4&&R.gym>0){R.gym-=1;R.gymDa
 const actors={};
 function freeSpot(x,z){for(let k=0;k<40;k++){const a=k*2.4,d=2+k*0.35;const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(!W.nearBld(px,pz).some(j=>W.pip(px,pz,W.bld[j].p)))return[px,pz];}return[x+2,z+2];}
 function where(id){const h=G.hour();for(const s of PEOPLE[id].spots){if(h>=s[0]&&h<s[1])return s[2];}return null;}
-G.readyQ.push(()=>{for(const id in PEOPLE){const p=PEOPLE[id];const c=G.makeChar(p.look);c.g.visible=false;scene.add(c.g);const nm=W.label(p.first,0,2.5,0,{max:40,k:0.7,fg:'#ff8fb8'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.45,0);actors[id]={c,g:c.g,at:null,ph:Math.random()*6};
+function mkActor(id){const p=PEOPLE[id];const c=G.makeChar(p.look);c.g.visible=false;scene.add(c.g);const nm=W.label(p.first,0,2.5,0,{max:40,k:0.7,fg:'#ff8fb8'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.45,0);actors[id]={c,g:c.g,at:null,ph:Math.random()*6};
+  G.hotspots.push({r:2.4,pos:()=>actors[id].g.visible?[actors[id].g.position.x,actors[id].g.position.z]:[1e6,1e6],label:()=>(R.date&&R.date.active&&R.date.who===id?'Start your date with ':R.people[id].met?'Talk to ':'Say hi to ')+p.first,fn:()=>approachWrap(id)});}
+G.readyQ.push(()=>{for(const id in PEOPLE){if(actors[id])continue;const p=PEOPLE[id];const c=G.makeChar(p.look);c.g.visible=false;scene.add(c.g);const nm=W.label(p.first,0,2.5,0,{max:40,k:0.7,fg:'#ff8fb8'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.45,0);actors[id]={c,g:c.g,at:null,ph:Math.random()*6};
     G.hotspots.push({r:2.4,pos:()=>actors[id].g.visible?[actors[id].g.position.x,actors[id].g.position.z]:[1e6,1e6],label:()=>(R.date&&R.date.active&&R.date.who===id?'Start your date with ':R.people[id].met?'Talk to ':'Say hi to ')+p.first,fn:()=>approachWrap(id)});}
   G.hooks.push((dt,t)=>{for(const id in actors){const a=actors[id];const dateHere=R.date&&R.date.who===id&&R.date.active;const pl=dateHere?R.date.place:where(id);if(!pl||P.inside||(R.gf&&R.gf!==id&&false)){a.g.visible=false;a.at=null;continue;}
       a.g.visible=true;if(a.at!==pl){a.at=pl;const q=PL[pl];const sp=freeSpot(q.x+(id.length%3)-1,q.z+3);a.g.position.set(sp[0],0,sp[1]);}
@@ -1994,7 +2007,7 @@ const REPLY={
  meh:['She smiles politely. "Ha. Yeah."','"Mm. Okay."','She checks her phone, then looks back. "Sorry. What?"'],
  bad:['She stares at you for a long second. "…No."','"Wow. Okay. I have to go."','She turns to her friend. "Did you hear that?"']};
 const FAV={maya:{genuine:1.1,funny:1,compliment:0.8},sofia:{genuine:1,funny:1.2,compliment:0.9},leila:{genuine:1.2,funny:0.8,compliment:0.9},ava:{genuine:1,funny:1.1,compliment:1.1}};
-function odds(id,kind){const st=R.people[id];const base={genuine:0.55,funny:0.5,compliment:0.45,cringe:0.04}[kind];let o=base*(FAV[id][kind]||1)+rizz()/220+(looks()-50)/250+st.aff/400;
+function odds(id,kind){const st=R.people[id];const base={genuine:0.55,funny:0.5,compliment:0.45,cringe:0.04}[kind];let o=base*((FAV[id]||{})[kind]||1)+rizz()/220+(looks()-50)/250+st.aff/400;
   if(S.buzz>3)o-=0.15;if(S.hangover)o-=0.05;if(S.stinky)o=-1;if(R.gf&&R.gf!==id)o-=0.25;return clamp(o,0,0.95);}
 function approach(id){const p=PEOPLE[id],st=R.people[id];
   if(S.stinky){dlg(p.name,'',`<div class="who"><div class="av">${p.first[0]}</div><q>Oh my god. Is that… you? I'm going to need you to stand downwind.</q></div>`,[{t:'Retreat with dignity',alt:true}]);st.aff=Math.max(-20,st.aff-5);return;}
@@ -2002,13 +2015,13 @@ function approach(id){const p=PEOPLE[id],st=R.people[id];
   if(!st.met){st.met=true;toast('You met '+p.name+'. '+p.year+', '+p.major+'.');}
   talk(id,0,0);}
 function talk(id,round,score){const p=PEOPLE[id],st=R.people[id];
-  const opts=[['genuine',pick(LINES.genuine[id])],['funny',pick(LINES.funny)],['compliment',pick(LINES.compliment[id])],['cringe',pick(LINES.cringe)]].sort(()=>Math.random()-0.5);
+  const opts=[['genuine',pick(LINES.genuine[id]||GEN_G)],['funny',pick(LINES.funny)],['compliment',pick(LINES.compliment[id]||GEN_C)],['cringe',pick(LINES.cringe)]].sort(()=>Math.random()-0.5);
   const head=round===0?(st.aff>40?'"Hey you!"':st.aff>10?'"Oh, hi again."':'She glances up.'):'';
   dlg(p.name,p.year+' · '+p.major+' · '+heart(st.aff),`<div class="who"><div class="av">${p.first[0]}</div><q>${esc(head||'…')}</q></div><p class="note">${esc(p.bio)} Rizz ${rizz()} · Looks ${looks()}</p>`,
    opts.map(([k,line])=>({t:line,fn:()=>{const o=odds(id,k);const r=Math.random();let res,d;if(k==='cringe'){res='bad';d=-8;R.rizz=Math.max(0,R.rizz-1);}else if(r<o){res='good';d=6+Math.round(rizz()/20);R.rizz=Math.min(90,R.rizz+1.2);}else if(r<o+0.3){res='meh';d=1;}else{res='bad';d=-4;}
-     st.aff=clamp(st.aff+d,-30,100);score+=d;const line=res==='good'?pick(REPLY.good[id]):pick(REPLY[res]);G.advance(3);
+     st.aff=clamp(st.aff+d,-30,100);score+=d;const line=res==='good'?pick(REPLY.good[id]||GEN_R):pick(REPLY[res]);G.advance(3);
      if(res==='bad'&&k==='cringe')st.cool=S.gt+120;
-     after(id,round,score,line,res);return'keep';}})).concat([{t:'Wrap it up',alt:true,fn:()=>{st.lastTalk=day();}}]));}
+     after(id,round,score,line,res);return'keep';}})).concat([{t:'Pick a fight (bad idea)',alt:true,fn:()=>{st.aff=Math.max(-30,st.aff-35);if(R.gf===id){R.gf=null;toast('You picked a fight with your girlfriend. You are now single.','big');}G.fightAnyone(p.first,{shirt:(p.look.shirtC||'#990000'),skin:'#f1d1b5'},{onEnd:w=>toast(p.first+' blocks your number. Correctly.')});return'keep';}},{t:'Wrap it up',alt:true,fn:()=>{st.lastTalk=day();}}]));}
 function after(id,round,score,line,res){const p=PEOPLE[id],st=R.people[id];const opts=[];
   if(res!=='bad'&&round<2)opts.push({t:'Keep the conversation going',fn:()=>{talk(id,round+1,score);return'keep';}});
   if(!st.num&&res!=='bad')opts.push({t:'Ask for her number',fn:()=>{askNumber(id);return'keep';}});
@@ -2053,11 +2066,11 @@ const TOPIC={maya:/code|bug|hack|computer|cs|viterbi|tabs|spaces|python|java|app
 const CRINGE=/u up|send pics|nudes|rate (my|me)|jawline|mew|daddy|my wife|sexy|hot girl|wyd 🥵|alpha|sigma male|looksmax/i;
 function classify(id,v){const t=v.toLowerCase();if(CRINGE.test(t))return'cringe';if(/what are we|define the relationship|\bdtr\b|are we (a thing|dating|exclusive)/i.test(t))return'dtr';
   if(/(coffee|dulce|dinner|drinks|date|hang|tonight|this weekend|tomorrow|wanna go|want to go|get food)/i.test(t))return'plan';
-  if(TOPIC[id].test(t)||/\?$/.test(t))return'genuine';if(/(lol|lmao|haha|😂|💀|joke|traveler|tommy|fight on|bruin)/i.test(t))return'funny';if(/(cute|pretty|beautiful|miss you|thinking about you|had fun|:\)|♥|❤)/i.test(t))return'sweet';return t.length>140?'meh':'genuine';}
+  if((TOPIC[id]||/zzzz/).test(t)||/\?$/.test(t))return'genuine';if(/(lol|lmao|haha|😂|💀|joke|traveler|tommy|fight on|bruin)/i.test(t))return'funny';if(/(cute|pretty|beautiful|miss you|thinking about you|had fun|:\)|♥|❤)/i.test(t))return'sweet';return t.length>140?'meh':'genuine';}
 function replyTo(id,txt,res){const t=(txt||'').toLowerCase();const p=PEOPLE[id];
   if(res==='bad')return pick(['…ok','that\'s a lot','are you okay','why would you say that','👀','i\'m gonna pretend i didn\'t see that']);
   if(t.length>140)return pick(['that\'s a paragraph','ok i read all of that. respect','tl;dr? jk. kind of']);
-  if(TOPIC[id].test(t)){const R2={maya:['ok you actually get it. it was a race condition btw','tabs. obviously. we can still be friends','come to the hackathon this weekend, i need a team member who can hold a conversation'],sofia:['ok off the record? yes. on the record? also yes','i\'m putting that in my column (anonymously)','dulce at 9? i\'ll rate your order'],leila:['long duration, short attention span. that\'s my thesis','ok you\'re the first person to text me about credit spreads and mean it','lyon at 6am. if you\'re serious'],ava:['wait you know that band??','i\'m playing friday. come. sit in the front. don\'t clap on 1 and 3','ok your music taste is a green flag']};return pick(R2[id]);}
+  if(TOPIC[id]&&TOPIC[id].test(t)){const R2={maya:['ok you actually get it. it was a race condition btw','tabs. obviously. we can still be friends','come to the hackathon this weekend, i need a team member who can hold a conversation'],sofia:['ok off the record? yes. on the record? also yes','i\'m putting that in my column (anonymously)','dulce at 9? i\'ll rate your order'],leila:['long duration, short attention span. that\'s my thesis','ok you\'re the first person to text me about credit spreads and mean it','lyon at 6am. if you\'re serious'],ava:['wait you know that band??','i\'m playing friday. come. sit in the front. don\'t clap on 1 and 3','ok your music taste is a green flag']};return pick(R2[id]);}
   if(/dulce|burrito/.test(t))return pick(['omg dulce. yes','the dulce line is a lifestyle','are you buying']);
   if(/rock'?s|rock and reilly|reilly/.test(t))return pick(['is auggie there','rock\'s on a tuesday? bold','only if you keep auggie away from me']);
   if(/traveler|tommy|fight on|bruin|ucla/.test(t))return pick(['FIGHT ON','beat the bruins obviously','traveler is my favorite person on campus']);
@@ -2101,6 +2114,10 @@ G.hooks.push(()=>{if(!R.gf)return;const id=R.gf,st=R.people[id];const t=R.dms[id
   if(st.aff<35){dmIn(id,'i think we should talk. i don\'t think this is working.');toast('You and '+PEOPLE[id].first+' broke up.','big');R.gf=null;st.aff=20;st.dates=0;}
   for(const o in R.people){if(o===id)continue;const p=R.people[o];if(p.dates>(p.seenDates||0)){p.seenDates=p.dates;if(Math.random()<0.6){toast(PEOPLE[id].first+' found out about your date with '+PEOPLE[o].first+'.','big');dmIn(id,'so. '+PEOPLE[o].first+'? wow.');st.aff-=50;}}}});
 
+const GEN_G=['"What are you studying? You look like you\'re mid-something."','"Okay, what\'s your favorite spot on campus? Wrong answers only."','"How\'s your week actually going?"'];
+const GEN_C=['"I like your style. Genuinely."','"You have a really good laugh."'];
+const GEN_R=['They laugh. "Okay, you\'re funny."','"Ha. Okay. I like that."','They actually stop walking. "Tell me more."'];
+G.rom={PEOPLE,R,approach:id=>approachWrap(id),addPerson:(id,d)=>{if(PEOPLE[id])return id;PEOPLE[id]={name:d.name,first:d.first,handle:'@'+d.first.toLowerCase()+'.'+(id.length*7%97),year:d.year,major:d.major,likes:[],look:d.look||{},spots:[],bio:d.bio||('A '+d.year+' studying '+d.major+'. You met on Trousdale.')};R.people[id]=Object.assign({aff:0,met:false,num:false,dates:0,no:0,lastTalk:-1,cool:0},R.people[id]||{});mkActor(id);return id;}};
 /* ---------- looksmaxxing ---------- */
 function looksApp(){const d=day();const cutAge=R.cut?d-R.cut:null;
   dlg('Glow-up','Looks '+looks()+' · Rizz '+rizz(),`<div class="list">
@@ -2169,6 +2186,7 @@ function talk(where){const j=todayJeans();const rush=where==='out'?pick(RUSH):pi
     {t:'"Honestly? A little too tight."',fn:()=>answer('honest',j)},
     {t:'"Weren\'t those the same ones from yesterday?"',fn:()=>answer('same',j)},
     {t:'"Bold choice."',fn:()=>answer('bold',j)},
+    {t:'Fight Alex',fn:()=>{G.fightAnyone('Alex Garcia',{shirt:'#f2f2f2',skin:'#c68c5e',pants:todayJeans()[1]},{quips:['NOT THE JEANS!','I\'M LATE FOR THIS!','WATCH THE DENIM!'],onEnd:w=>{AX.aff+=w?-2:1;toast(w?'Alex: "You ripped my jeans. These were the good ones."':'Alex wins, checks his jeans, and speed-walks off. Still late.');}});return'keep';}},
     {t:'"Why don\'t you ever answer my texts?"',fn:()=>{dlg('Alex Garcia','',`<div class="who"><div class="av">AG</div><q>${esc(pick(["I saw them! I was going to answer. Then I was in a rush. I'm always in a rush. You know this.","My phone's at 3%. It's always at 3%. It's a lifestyle.","I reply in my head. Does that count? It counts.","I left you on read as a form of respect. Trust."]))}</q></div>`,[{t:'"Sure, Alex."',alt:true}]);}}]);}
 function answer(k,j){const same=AX.lastJeansAnswer&&AX.lastJeansDay===day()-1&&todayJeans()[0]===JEANS[(Math.max(0,day()-1)*7)%JEANS.length][0];let line,d;
   if(k==='hype'){line=pick(["That's what I needed to hear. Okay. Okay! I'm late. Bye.","Thank you. Somebody gets it.","You're right. I look incredible. I have to go."]);d=1;}
@@ -2734,6 +2752,7 @@ function fraserTalk(){const line=pick(FRASER);G.bubble(fraser,line.slice(0,34),4
     {t:'Hit the joint',dis:!of21(),pr:of21()?'':'21+',fn:()=>{smoke();return'keep';}},
     {t:'"Got anything stronger?" (mushrooms)',dis:!of21(),pr:of21()?'':'21+',fn:()=>{dlg('Fraser','',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>Two caps, man. Don't fight it. Whatever shows up, say hi to it.</q></div><p class="note">This is about a minute you can't skip.</p>`,[{t:'Eat them',gold:true,fn:()=>trip()},{t:'"Actually, I\'m good."',alt:true}]);return'keep';}},
     ...(of21()?[]:[{t:'"I\'m not 21. Breathwork?"',fn:()=>{G.advance(20);S.energy=Math.min(100,S.energy+10);G.addSpirit(2);dlg('Fraser','Breathwork',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>Respect, man. In through the nose… out through the heart… You just got higher than me and you didn't even touch anything. Come to the stoop tonight.</q></div>`,[{t:'"Namaste?"',fn:invite}]);return'keep';}}]),
+    {t:'Fight Fraser',fn:()=>{G.fightAnyone('Fraser',{shirt:'#e9e0c9',skin:'#f1d1b5',pants:'#6b5a3a'},{hp:110,drunk:5,quips:['WHOA, MAN!','EVERYTHING IS A CIRCLE!','PEACE! (PUNCH)'],onEnd:w=>toast(w?'Fraser, from the floor: "That was beautiful, man."':'Fraser wins without seeming to try. The girls on the couch clap.')});return'keep';}},
     {t:'"Tell me about the universe."',fn:()=>{G.advance(10);G.addSpirit(0.5);dlg('Fraser','',`<div class="who"><div class="av" style="background:#f2c230;color:#1c3f86">FR</div><q>${esc(pick(FRASER.filter(l=>l!==line)))}</q></div>`,[{t:'"Whoa."',fn:()=>{fraserTalk();return'keep';}},{t:'Back away slowly',alt:true}]);return'keep';}},
     {t:'Leave',alt:true}]);}
 function smoke(){G.advance(25);GB.baked=S.gt+150;S.hunger=Math.max(0,S.hunger-18);S.energy=Math.max(0,S.energy-4);G.addSpirit(2);G.sfx('pour');
@@ -2861,6 +2880,7 @@ function connorTalk(){const tilted=GB.connorTilt;
   dlg('Connor','DJ booth · Gobekli Tepe',`<div class="who"><div class="av" style="background:#2b3a55">CO</div><q>${tilted?'Oh, NOW you want to hang out. Cool. Cool cool cool. Watch your step out there. *chirp*':GB.connorDone?'Back for more? Dean Martin or the set. One minute minimum. You know the rules.':'Yo. Two options. We sing some Dean Martin, or you dance to my set. One minute minimum. I will know if you bail. And you do NOT want me to know.'}</q></div>`,[
     {t:'Sing Dean Martin with him',gold:true,fn:()=>{sing();return'keep';}},
     {t:'Dance to his set',fn:()=>{djDance();return'keep';}},
+    {t:'Fight Connor',fn:()=>{G.fightAnyone('Connor',{shirt:'#2b3a55',skin:'#f1d1b5',pants:'#c9b48a'},{hp:110,quips:['THAT\'S AMORE!','DROP THE BEAT!','LICENSED TO DJ!'],onEnd:w=>{if(w)tilt('You beat up Connor.');else toast('Connor wins and puts on a victory song. It is Dean Martin.');}});return'keep';}},
     {t:'"Not right now, man."',alt:true,fn:()=>{if(!tilted)tilt('You said no to Connor.');}}]);}
 function tilt(why){if(GB.connorTilt)return;GB.connorTilt=true;GB.tiltAt=S.gt;G.save();G.sfx('err');toast(why+' Connor is tilted. He has dedicated his life to pranking you.','big');
   setTimeout(()=>G.text('Connor','ok. noted. you have no idea what you just started. listen closely. *chirp*'),5000);nextSlip=performance.now()+45000;}
@@ -2974,6 +2994,7 @@ function shyamTalk(){SH.met++;G.complete('shyam');
     {t:'"Talk to me about watches."',fn:()=>{line(pick(WATCH));return'keep';}},
     {t:'"What\'s the state of AI?"',fn:()=>{line(pick(AI));return'keep';}},
     {t:'"Where\'s the suit from?"',fn:()=>{line(pick(SUIT));return'keep';}},
+    {t:'Fight Shyam',fn:()=>{G.fightAnyone('Shyam',{shirt:'#151a2b',skin:'#c68c5e',pants:'#151a2b'},{hp:110,quips:['NOT THE SUIT!','THIS IS TAILORED!','LICENSE TO BILL!','MIND THE WATCH!'],onEnd:w=>toast(w?'Shyam straightens his tie. "You wrinkled the canvas. Unforgivable. Respect."':'Shyam wins without loosening his tie.')});return'keep';}},
     {t:'"Later, Shyam."',alt:true}]);}
 function line(t){G.advance(5);G.addSpirit(0.3);dlg('Shyam','',`<div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${esc(t)}</q></div>`,[{t:'"Go on."',fn:()=>{shyamTalk();return'keep';}},{t:'"Later."',alt:true}]);}
 function quiz(){const LIM=20;
@@ -3154,6 +3175,7 @@ function sebiTalk(){const s=G.sebi;if(!s)return;s.hand=9;G.addSpirit(0.4);
     {t:'"Tell me more about biomechanics."',fn:()=>{s.hand=9;dlg('Sebi','Upside down',`<div class="who"><div class="av" style="background:#5a8a3a">SB</div><q>${esc(pick(BIO))} …Hold on, I'm going to switch to one arm.</q></div>`,[{t:'"Keep going."',fn:()=>{sebiTalk();return'keep';}},{t:'Back away slowly',alt:true}]);return'keep';}},
     {t:'Ground with Sebi (20 min)',fn:()=>{if(P.bike){toast('Get off the bike. Feet on grass.');return;}G.advance(20);S.energy=Math.min(100,S.energy+12);S.buzz=Math.max(0,S.buzz-0.4);G.addSpirit(2);toast('Shoes off. Feet on grass. Sebi breathes with you. You feel weirdly great.','big');}},
     {t:'Try a handstand next to him',gold:true,fn:()=>{handstand();return'keep';}},
+    {t:'Fight Sebi',fn:()=>{G.fightAnyone('Sebi',{shirt:'#e8e2d2',skin:'#e0b18e',pants:'#6b7a5a'},{hp:120,drunk:0,quips:['FEEL THE GROUND!','GROUND REACTION FORCE!','PROPRIOCEPTION!','FASCIA!'],onEnd:w=>toast(w?'Sebi lies back on the grass. "Good energy transfer, bro."':'Sebi pins you with perfect leverage. "Biomechanics, bro."')});return'keep';}},
     {t:'Leave',alt:true}]);}
 function handstand(){const LIM=10;let tilt=0,vel=0,el=0,done=false,inp=0;
   dlg('Handstand','A / D (or the buttons) to stay balanced for 10 seconds',`<canvas id="mg" width="640" height="300"></canvas><div class="opts" style="flex-direction:row"><button class="btn" id="hsL" style="flex:1">◀ Lean</button><button class="btn" id="hsR" style="flex:1">Lean ▶</button></div><p id="mgt">Sebi: "Stack your joints. Wrists, elbows, shoulders, hips. Breathe."</p>`,[{t:'Come down',alt:true}]);
@@ -3181,6 +3203,129 @@ G.readyQ.push(()=>{const npcs=G.npcs||[];const N=npcs.length;if(!N)return;
   holders.forEach((h,k)=>{bag.setColorAt(k,new THREE.Color(BG[k%BG.length]).lerp(new THREE.Color(0xffffff),0.55));});bag.frustumCulled=strap.frustumCulled=false;bag.castShadow=true;scene.add(bag,strap);
   const d=new THREE.Object3D();G.bagHolders=new Set(holders);
   G.hooks.push(()=>{const vis=G.npcVisN||0;holders.forEach((i,k)=>{const n=npcs[i];if(i<vis&&!P.inside){d.position.set(n.x,0,n.z);d.rotation.set(0,n.yaw,0);}else d.position.set(0,-60,0);d.updateMatrix();bag.setMatrixAt(k,d.matrix);strap.setMatrixAt(k,d.matrix);});bag.instanceMatrix.needsUpdate=strap.instanceMatrix.needsUpdate=true;});});
+}
+
+{
+'use strict';
+/* STORY: "Senior Fall" — fourteen days until winter break. Five chapters, a final exam, a last-night choice, and many endings. */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{clamp}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const dayAbs=()=>Math.floor(S.gt/1440);
+const ST=S.story=Object.assign({start:null,ch:-1,exam:null,last:null,ended:null,texted:{}},S.story||{});
+const DAYS=14;
+const dayN=()=>ST.start==null?1:dayAbs()-ST.start+1;
+const CH=[
+ {d:1,t:'Welcome Back, Trojan',txt:'Senior fall. Fourteen days until winter break, and then the real world starts asking questions. Your GPA, your bank account, your friends: everything you do in the next two weeks decides how this semester ends.',obj:['Get a breakfast burrito at Dulce','Go to class (check the next-class box under your stats)','Find Auggie Rose at Rock\'s']},
+ {d:4,t:'The Row & The Heart',txt:'The Row is loud, the DMs are louder. Someone on Trousdale keeps catching your eye, and Sigma Chi wants to know if you\'re a brother or a guest.',obj:['Get into Sigma Chi, or pledge','Get someone\'s number and ask them out','Make some money: TrojanEats, work-study, or the terminal']},
+ {d:7,t:'Villain Era',txt:'Something has shifted. Auggie Rose has decided you are the reason his life is falling apart. He has a plan. It is not a good plan. But it is a plan.',obj:['Survive Auggie\'s sabotage','Settle it at Rock\'s: fists or water','Keep your GPA alive']},
+ {d:10,t:'Finals Week',txt:'Leavey is full. Dulce is fuller. Your Corporate Finance final is at Fertitta Hall on Day 12 or 13, and you can\'t cram your way out of everything.',obj:['Study at Leavey (each session helps on the exam)','Take your final at Fertitta Hall (Day 12 or 13)','Don\'t get a hangover the morning of']},
+ {d:14,t:'The Last Night',txt:'Last night of the semester. Everyone you know is going somewhere tonight. Meet them at Tommy Trojan at 10pm, and choose where you spend it. That choice, and everything before it, decides your ending.',obj:['Be at Tommy Trojan by 10pm','Choose how you spend the last night']}];
+
+/* ---------- title cards ---------- */
+const css=document.createElement('style');css.textContent=`#storyCard{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,#b30000,#4a0000 70%,#1a0000);color:#fff;text-align:center;padding:24px}
+#storyCard.on{display:flex}#storyCard .k{font:700 14px Inter;letter-spacing:.2em;color:#ffcc00}#storyCard h1{font:700 clamp(40px,8vw,84px)/1 Oswald;margin:.2em 0;color:#ffcc00;text-shadow:0 4px 0 #3a0000}
+#storyCard p{max-width:640px;margin:0 auto 14px;font:400 18px/1.6 Georgia,serif}#storyCard ul{list-style:none;padding:0;margin:0 auto 18px;max-width:520px;text-align:left}#storyCard li{padding:6px 10px;margin:4px 0;background:rgba(0,0,0,.3);border-left:4px solid #ffcc00;border-radius:4px;font:600 15px Inter}
+#storyCard .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;max-width:720px;margin:0 auto 18px}#storyCard .stats div{background:rgba(0,0,0,.3);border-radius:6px;padding:8px}#storyCard .stats b{display:block;font:700 24px Oswald;color:#ffcc00}
+#storyCard .ep{max-width:680px;margin:0 auto 16px;text-align:left;font:400 15px/1.55 Inter}#storyCard .ep div{margin:5px 0}
+#storyBadge{font:600 12px Inter;background:rgba(153,0,0,.92);border:1px solid #ffcc00;border-radius:5px;padding:4px 8px;max-width:340px}`;document.head.appendChild(css);
+const card=document.createElement('div');card.id='storyCard';document.body.appendChild(card);
+const badge=document.createElement('div');badge.id='storyBadge';$('topl').appendChild(badge);
+function showCard(html,btns){card.innerHTML=`<div style="max-height:92vh;overflow:auto;width:100%">${html}<div class="row" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${btns.map((b,i)=>`<button class="btn ${i?'alt':'gold'}" data-i="${i}" style="font-size:17px;padding:12px 24px">${esc(b[0])}</button>`).join('')}</div></div>`;
+  card.classList.add('on');G.setUI(true);card.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{card.classList.remove('on');G.setUI(false);G.sfx('click');const f=btns[+b.dataset.i][1];f&&f();});}
+function chapterCard(i){const c=CH[i];G.sfx('fanfare');showCard(`<div class="k">CHAPTER ${i+1} OF ${CH.length} · DAY ${Math.min(dayN(),DAYS)} OF ${DAYS}</div><h1>${esc(c.t)}</h1><p>${esc(c.txt)}</p><ul>${c.obj.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`,[['Fight On']]);}
+
+/* ---------- progression ---------- */
+G.hooks.push(()=>{if(!G.isStarted()||ST.ended)return;if(ST.start==null){ST.start=dayAbs();G.save();}
+  const d=dayN();let ch=0;for(let i=0;i<CH.length;i++)if(d>=CH[i].d)ch=i;
+  if(ch!==ST.ch&&!card.classList.contains('on')&&!$('dlg').classList.contains('on')){ST.ch=ch;G.save();chapterCard(ch);
+    if(ch===2&&S.aug&&S.aug.stage===0){S.aug.stage=1;S.aug.waiting=true;S.aug.stageAt=S.gt;setTimeout(()=>G.text&&G.text('Auggie Rose','we need to talk. outside rocks. you know what you did. (i don\'t know what you did. but you did it)'),5000);}
+    if(ch===3)setTimeout(()=>G.text&&G.text('USC Calendar','FINAL EXAM: Corporate Finance. Fertitta Hall. Day 12 or Day 13, 9am–5pm.'),3000);
+    if(ch===4)setTimeout(()=>{G.text&&G.text('Housemate (Palms)','last night of the semester. tommy trojan at 10. everyone\'s going');G.text&&G.text('Auggie Rose','tommy trojan 10pm. opsec. yo boss');},4000);}
+  badge.textContent='Ch.'+(ST.ch+1)+' · '+(CH[Math.max(0,ST.ch)]||CH[0]).t+' · Day '+Math.min(d,DAYS)+'/'+DAYS+(ST.exam!=null?' · Final: '+Math.round(ST.exam*100)+'%':'');
+  if(d>DAYS&&!ST.last){ST.last='slept';ending();}});
+
+/* ---------- the final exam ---------- */
+const QS=[['If market interest rates rise, the price of an existing fixed-rate bond…',['Falls','Rises','Stays the same','Doubles'],0],
+ ['WACC stands for…',['Weighted average cost of capital','Working asset capital cost','Weighted annual capital cash','Whole-asset credit coverage'],0],
+ ['A bond\'s duration measures…',['Sensitivity of its price to changes in yield','How long until the first coupon','Its credit rating','Its trading volume'],0],
+ ['A project with a positive NPV…',['Adds value and should be accepted','Destroys value','Has an IRR of zero','Has no cash flows'],0],
+ ['EBITDA stands for earnings before…',['Interest, taxes, depreciation and amortization','Investments, taxes, dividends and assets','Interest, tariffs, debt and accruals','Income, taxes, dividends and amortization'],0],
+ ['For a lender, which is riskier?',['Subordinated debt','Senior secured debt','A Treasury bill','Cash'],0],
+ ['If a stock trades at a P/E of 20 and EPS is $5, the price is about…',['$100','$25','$4','$520'],0],
+ ['Unlevered free cash flow starts from…',['EBIT × (1 − tax rate)','Net income + dividends','Revenue − dividends','Equity value'],0],
+ ['Holding everything else equal, a higher discount rate makes a company\'s DCF value…',['Lower','Higher','Unchanged','Negative always'],0],
+ ['The yield on a bond selling below par is…',['Higher than its coupon rate','Lower than its coupon rate','Equal to its coupon rate','Zero'],0]];
+function examOpen(){const d=dayN();return(d===12||d===13)&&G.hour()>=9&&G.hour()<17;}
+function takeExam(){if(ST.exam!=null){toast('You already took your final: '+Math.round(ST.exam*100)+'%.');return;}
+  const study=Math.min(6,Math.floor((S.know||0)/2));const hung=!!S.hangover;const per=hung?14:20;const qs=QS.slice().sort(()=>Math.random()-0.5).slice(0,6);let i=0,right=0;
+  showCard(`<div class="k">FERTITTA HALL · CORPORATE FINANCE</div><h1>The Final</h1><p>Six questions. ${per} seconds each${hung?' (you\'re hungover: less time)':''}. Your studying crosses out wrong answers: you have ${study} hint${study===1?'':'s'}.</p>`,[['Flip the exam over',()=>next()],['Not yet',null]]);
+  let hints=study;
+  function next(){if(i>=qs.length){ST.exam=right/qs.length;G.advance(120);G.save();const gr=ST.exam>=0.9?'A':ST.exam>=0.8?'A-':ST.exam>=0.67?'B':ST.exam>=0.5?'C':'D';
+      G.sfx(ST.exam>=0.67?'fanfare':'err');dlg('Final exam','Graded',`<p style="font:700 42px Oswald;margin:0;color:#ffcc00">${gr}</p><p>${right}/${qs.length} correct. ${ST.exam>=0.8?'Your professor writes "excellent" in red pen. Underlined.':ST.exam>=0.5?'Solid. Not legendary. Solid.':'You\'re going to be thinking about question 4 for a while.'}</p>`,[{t:'Walk out into the sun',gold:true}]);return;}
+    const q=qs[i];let opts=q[1].map((a,k)=>[a,k]);if(hints>0){const wrong=opts.filter(o=>o[1]!==q[2]);opts=opts.filter(o=>o!==wrong[0]);hints--;}opts.sort(()=>Math.random()-0.5);
+    let left=per;const t0=performance.now();
+    dlg('Final exam','Question '+(i+1)+' of '+qs.length,`<p style="font-size:18px">${esc(q[0])}</p><div class="note" id="exT">${per}s</div>`,opts.map(o=>({t:o[0],fn:()=>{clearInterval(iv);if(o[1]===q[2])right++;i++;next();return'keep';}})));
+    const iv=setInterval(()=>{left=per-(performance.now()-t0)/1000;const el=$('exT');if(!el){clearInterval(iv);return;}el.textContent=Math.ceil(Math.max(0,left))+'s';if(left<=0){clearInterval(iv);toast('Time!');i++;next();}},200);}}
+G.takeExam=takeExam;
+// exam bonus folds into GPA
+/* exam bonus is folded into gpa() in 06-life.js via S.story.exam */
+const prevAct=G.placeAct;G.placeAct=p=>{if(p.id==='jff'&&examOpen()&&ST.exam==null&&!P.bike){dlg('Fertitta Hall','FINALS WEEK',`<p>Proctors at the door. Blue books. Someone is crying quietly in a corner, which is normal.</p>`,[{t:'Take your Corporate Finance final',gold:true,fn:()=>{takeExam();}},{t:'Go inside (trading lab)',fn:()=>G.enter('marshall')},{t:'Not yet',alt:true}]);return;}
+  if(p.id==='tommy'&&dayN()>=DAYS&&G.hour()>=21.5&&!ST.last&&!ST.ended){lastNight();return;}prevAct(p);};
+if(G.placeVerb){const pv=G.placeVerb;G.placeVerb=p=>p.id==='jff'&&examOpen()&&ST.exam==null?'Take your final at Fertitta':p.id==='tommy'&&dayN()>=DAYS&&G.hour()>=21.5&&!ST.last&&!ST.ended?'The last night: everyone is here':pv(p);}
+
+/* ---------- the last night ---------- */
+function lastNight(){const R=S.rom||{},gf=R.gf,sit=G.sitOf&&G.sitOf();const ppl=(G.rom&&G.rom.PEOPLE)||{};const aug=S.aug||{};const greek=S.greek||{};
+  const o=[];
+  o.push(['rocks','Rock\'s with Auggie Rose',aug.stage===4?'He\'s been texting "LAST NIGHT LAST NIGHT LAST NIGHT" for an hour.':aug.stage>=1&&aug.stage<4?'He\'s still mad at you. He\'s also already there.':'He\'s already three beers in. Of course he is.']);
+  if(gf||sit)o.push(['date','A last-night date with '+((ppl[gf||sit]||{}).first||'them'),gf?'Your girlfriend wants to walk Trousdale and get Dulce at midnight.':'The situationship. Tonight might decide what it is.']);
+  if(greek.brother||S.sigNight!=null)o.push(['sigchi','The Sigma Chi send-off',greek.brother?'Your brothers are doing a chant. It has your name in it.':'Name five brothers one last time.']);
+  o.push(['palms','Palms, with your housemates and Alex','Alex says he\'s coming. Alex is late. Alex is wearing new jeans.']);
+  o.push(['lab','An all-nighter on the Marshall terminal','The market doesn\'t care that it\'s the last night. Neither do you.']);
+  if(S.gob&&S.gob.visited)o.push(['gobekli','The Gobekli Tepe stoop','Fraser lit a candle "for the semester." The banjo guy is tuning.']);
+  o.push(['alone','Stay at Tommy Trojan, alone, and take it in','The plaza gets quiet. Bovard is lit up. You just stand there.']);
+  showCard(`<div class="k">DAY ${DAYS} · 10:00 PM · TOMMY TROJAN</div><h1>The Last Night</h1><p>Everyone you know is on Hahn Plaza. Phones are buzzing. Everyone has a plan for tonight, and every plan has you in it. Where do you go?</p><ul>${o.map(x=>`<li><b>${esc(x[1])}</b><br><span style="font-weight:400">${esc(x[2])}</span></li>`).join('')}</ul>`,o.map(x=>[x[1].replace(/,.*$/,''),()=>{ST.last=x[0];G.save();G.fade(()=>{G.advance(240);ending();});}]));}
+
+/* ---------- endings ---------- */
+function stats(){const R=S.rom||{};const ppl=(G.rom&&G.rom.PEOPLE)||{};const mk=S.mk||{};let pnl=0;try{pnl=(mk.real||0)+(mk.carry||0);}catch(e){}
+  return{gpa:G.gpa?G.gpa():3,money:S.money,spirit:Math.round(S.spirit),gf:R.gf?(ppl[R.gf]||{}).name:null,sit:G.sitOf&&G.sitOf()?(ppl[G.sitOf()]||{}).name:null,aug:(S.aug||{}).stage||0,brother:!!(S.greek||{}).brother,pnl,mom:(S.mom||{}).total||0,fights:S.fightWins||0,tickets:(S.car||{}).tickets||0,cvo:!!S.founderCVO,alex:(S.alex||{}).aff||0,exam:ST.exam};}
+const ENDINGS=[
+ ['legend','Campus Legend',s=>s.fights>=8&&s.spirit>=180,'You fought half of campus and somehow everyone loves you for it. There\'s a mural of you on Trousdale by spring. Nobody remembers who painted it. Traveler nods at you during the first game of next season.'],
+ ['wolf','The Wolf of Fertitta',s=>s.pnl>=100000,'Your paper book finished the semester up six figures. A managing director heard about it from a TA who heard it from a guy at Rock\'s. You get a call over break. The offer letter uses the word "exceptional" twice.'],
+ ['valedictorian','The Valedictorian',s=>s.gpa>=3.8&&(s.exam||0)>=0.8,'Straight A\'s. The professor who cold-calls everyone asks if you want to TA next semester. Your mom frames the transcript. You pretend to be annoyed. You are not annoyed.'],
+ ['love','Love on Trousdale',s=>s.gf&&ST.last==='date','You and '+'{gf}'+' walk the length of Trousdale at midnight, past the lamp posts and the banners, to the end of the semester. Dulce is closed. You don\'t care. Over break you text every day. Nobody double-texts. Growth.'],
+ ['row','King of the Row',s=>s.brother&&ST.last==='sigchi','The send-off ends with your name on the composite and a chant that will outlive you. Pledges will tell stories about the brother who woke up on Webb Tower. Some of them are even true.'],
+ ['yoboss','Yo Boss, Forever',s=>s.aug===4&&ST.last==='rocks','You and Auggie close down Rock\'s. At 1:58am he raises a water, not a beer, and says "to OpSec." Then "to you, boss." Then he calls you from across the table, just to say it again.'],
+ ['cvo','Chief Vibes Officer',s=>s.cvo&&s.money>=0,'The Founder\'s company raises a pre-seed round over break. Nobody knows what it does. Your title is printed on a business card. The card is blank, except for your title. That\'s the whole card.'],
+ ['broke','Broke, But Fighting On',s=>s.money<0,'The semester ends with a negative balance, three Venmo requests from Auggie and a check from an omakase you still think about. Your mom sends "BREESH" with a question mark. You\'ll figure it out. Trojans always do. Probably.'],
+ ['fifth','The Fifth Year',s=>s.gpa<2.6,'The registrar\'s email says "academic standing." You read it on the Leavey steps. Next fall, you\'ll be the one telling freshmen which Dulce line moves faster. Some people call it a setback. You call it a victory lap.'],
+ ['quiet','The Quiet One',s=>ST.last==='alone','Everyone is somewhere loud. You stay at Tommy Trojan until the plaza empties, until it\'s just you and the statue and Bovard lit up gold. You don\'t post about it. It\'s the best night of the semester.'],
+ ['palms','Home Is Palms',s=>ST.last==='palms','Alex shows up at 1am in new jeans and asks how they look. They look great. You all sit on the porch on West Adams until the sun comes up, talking about nothing, which is everything.'],
+ ['stoop','Everything Is a Circle',s=>ST.last==='gobekli','Fraser hands you the candle "for the semester." The banjo guy plays until a string snaps, and everyone agrees that was the song. You still don\'t know what any of it meant. You think about it all break.'],
+ ['fighton','Fight On',s=>true,'Fourteen days, a lot of burritos, and at least one bad decision per day. You didn\'t do everything. You did enough. The semester ends the way the good ones do: tired, a little broke, already nostalgic.']];
+function ending(){const s=stats();const e=ENDINGS.find(x=>x[2](s));ST.ended=e[0];G.save();G.sfx('fanfare');
+  const body=e[3].replace('{gf}',s.gf||'them');
+  const ep=[];
+  ep.push(s.aug===4?'Auggie Rose: redeemed. Still calls. Still says "yo boss."':s.aug>=1?'Auggie Rose: unresolved. Somewhere, he is still scheming.':'Auggie Rose: at Rock\'s. Where else.');
+  ep.push(s.gf?'Love life: dating '+s.gf+'.':s.sit?'Love life: a situationship with '+s.sit+'. Undefined. Ongoing.':'Love life: single. Free agent.');
+  ep.push(s.brother?'Greek life: a Sigma Chi brother.':'Greek life: a guest on the Row.');
+  ep.push(s.alex>=6?'Alex Garcia: your best friend. Still never texts back.':'Alex Garcia: still late. Still asking about his jeans.');
+  if(s.cvo)ep.push('The Founder: your boss, technically. Unpaid, technically.');
+  if(s.mom>0)ep.push('Breesh from Mom this semester: $'+s.mom.toLocaleString('en-US')+'.');
+  if(s.tickets)ep.push('Traffic tickets: '+s.tickets+'. The DMV knows your name.');
+  if(s.fights)ep.push('Fights won: '+s.fights+'.');
+  showCard(`<div class="k">THE END · ${esc(String(ENDINGS.indexOf(e)+1))} OF ${ENDINGS.length} ENDINGS</div><h1>${esc(e[1])}</h1><p>${esc(body)}</p>
+    <div class="stats"><div><b>${s.gpa.toFixed(2)}</b>GPA</div><div><b>${s.money<0?'−$'+Math.round(-s.money):'$'+Math.round(s.money)}</b>Cash</div><div><b>${s.spirit}</b>Spirit</div><div><b>${s.exam!=null?Math.round(s.exam*100)+'%':'—'}</b>Final exam</div><div><b>${s.pnl>=0?'+':'−'}$${Math.abs(Math.round(s.pnl)).toLocaleString('en-US')}</b>Trading P&amp;L</div></div>
+    <div class="ep">${ep.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div><p style="font-size:14px;opacity:.8">Other endings are out there. Different choices, different last night.</p>`,
+    [['Keep playing (free roam)',()=>toast('Free roam. The semester never ends. Fight On.','big')],['Start a new semester',()=>{try{const keep={char:S.char};localStorage.setItem('uscsim1',JSON.stringify(keep));localStorage.removeItem('uscsim_chalk');}catch(e){}location.reload();}]]);}
+G.storyEnding=ending;
+
+/* ---------- intro & story app ---------- */
+G.hooks.push(()=>{if(G.isStarted()&&ST.ch===-1&&!card.classList.contains('on')){/* handled by progression on first frame */}});
+function storyApp(){const d=dayN();const c=CH[Math.max(0,ST.ch)];
+  dlg('Story','Senior Fall · Day '+Math.min(d,DAYS)+' of '+DAYS,`<p><b>Chapter ${ST.ch+1}: ${esc(c.t)}</b></p><p>${esc(c.txt)}</p><div class="list">${c.obj.map(o=>`<div class="li"><span>${esc(o)}</span></div>`).join('')}</div>
+    <p class="note">${ST.ended?'You finished the story ('+esc((ENDINGS.find(e=>e[0]===ST.ended)||[])[1]||'')+'). Free roam.':DAYS-d>0?(DAYS-d)+' day(s) until the last night. Sleeping in your room skips to the next morning.':'Tonight\'s the night. Tommy Trojan, 10pm.'}</p>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);}
+G.extraApps=(G.extraApps||[]).concat([['story','Story']]);G.appHandlers=Object.assign(G.appHandlers||{},{story:storyApp});
 }
 
 </script>

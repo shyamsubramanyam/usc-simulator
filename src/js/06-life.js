@@ -11,7 +11,7 @@ const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const CLASSES=[{id:'fin',name:'Corporate Finance',days:[1,3],start:600,dur:80,place:'jff'},{id:'law',name:'Business Law',days:[2,4],start:840,dur:80,place:'popovich'},{id:'stats',name:'Business Statistics',days:[5],start:540,dur:110,place:'jff'}];
 S.acad=Object.assign({att:0,miss:0,log:{}},S.acad||{});
 const A=S.acad;
-function gpa(){const rate=(A.att+7)/(A.att+A.miss+8);return clamp(3.05+(rate-0.75)*1.8+Math.min(S.know,40)*0.012,1.8,4.0);}
+function gpa(){const rate=(A.att+7)/(A.att+A.miss+8);return clamp(3.05+(rate-0.75)*1.8+Math.min(S.know,40)*0.012+(S.story&&S.story.exam!=null?(S.story.exam-0.7)*0.7:0),1.8,4.0);}
 G.gpa=gpa;
 function current(){const d=dow(),m=mod();return CLASSES.find(c=>c.days.includes(d)&&m>=c.start-10&&m<=c.start+c.dur);}
 function next(){for(let k=0;k<8;k++){const d=(dow()+k)%7;for(const c of CLASSES.slice().sort((a,b)=>a.start-b.start)){if(!c.days.includes(d))continue;if(k===0&&mod()>c.start+c.dur)continue;return{c,k};}}return null;}

@@ -6,6 +6,11 @@ A walkable 3D University Park campus in the browser, built from real OpenStreetM
 
 A fan project. Not affiliated with or endorsed by the University of Southern California.
 
+## Story: Senior Fall
+You have 14 in-game days until winter break, told in five chapters: Welcome Back, The Row & The Heart, Villain Era, Finals Week and The Last Night. Take your Corporate Finance final at Fertitta Hall on Day 12 or 13; studying at Leavey gives you hints. On Day 14, be at Tommy Trojan by 10pm and choose where to spend the last night. Your stats and that choice decide which of 13 endings you get. After the ending you can keep playing in free roam. The phone has a **Story** app that shows your current chapter.
+
+You can fight anyone you can talk to, and flirt with any student in the crowd.
+
 ## Controls
 | Key | Action |
 |---|---|

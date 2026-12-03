@@ -20,7 +20,7 @@ const save=()=>{try{localStorage.setItem('uscsim1',JSON.stringify(S));}catch(e){
 GAME.S=S;GAME.save=save;
 
 /* ---------- characters ---------- */
-function makeChar(o){const g=new THREE.Group();const M=c=>new THREE.MeshLambertMaterial({color:c});
+function makeChar(o){o=o||{};const g=new THREE.Group();const M=c=>new THREE.MeshLambertMaterial({color:c});
   const bw=[0.86,1,1.16][o.build??1];const skin=M(o.skinC||SKIN[o.skin??1]),sh=M(o.shirtC||SHIRT[o.shirt??0][1]),pa=M(o.pantsC||PANTS[o.pants??0][1]),hr=M(o.hairC||HAIR[o.hair??0]),shoe=M(0x262626);
   const mk=(w,h,d,m,x,y,z,p)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;(p||g).add(b);return b;};
   const pivot=(x,y,z)=>{const p=new THREE.Group();p.position.set(x,y,z);g.add(p);return p;};
@@ -108,12 +108,13 @@ actions.Space=()=>{if(PLY.car)return;if(PLY.bike){if(PLY.onG){PLY.vel.y=5.8;PLY.
 function tryJump(){if(PLY.jumpBuf>0&&(PLY.onG||PLY.coyote>0||PLY.climbing)){PLY.vel.y=7.6;PLY.onG=false;PLY.climbing=false;PLY.coyote=0;PLY.jumpBuf=0;GAME.sfx&&GAME.sfx('jump');}}
 actions.KeyB=()=>{if(PLY.car)return;if(PLY.inside){toast('No bikes indoors.');return;}if(PLY.bike)return;const f=camFwd();bike.position.set(PLY.pos.x+f.z*1.4,groundAt(PLY.pos.x,PLY.pos.z,PLY.pos.y),PLY.pos.z-f.x*1.4);bike.rotation.y=PLY.yaw;PLY.bikeHead=PLY.yaw;bike.visible=true;toast('Bike delivered. Press E to ride.');};
 function swingAnchor(){const hv=new THREE.Vector3(PLY.vel.x,0,PLY.vel.z);const base=hv.lengthSq()>16?hv.normalize().lerp(camFwd(),0.35).normalize():camFwd();const o=PLY.pos.clone().add(new THREE.Vector3(0,1.6,0));const q=new THREE.Vector3();let best=null,bs=1e9;
-  for(const yo of[0,0.3,-0.3,0.6,-0.6,0.95,-0.95])for(const el of[0.85,1.05,0.65,1.25,0.45]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
-    for(let r=4;r<115;r+=1){q.copy(o).addScaledVector(d,r);let hitB=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hitB=true;break;}}
-      if(hitB){const score=r*(1+Math.abs(yo)*0.9)-(q.y-o.y)*0.5;if(q.y>o.y+5&&score<bs){bs=score;best=q.clone().addScaledVector(d,-0.6);}break;}}if(best&&yo===0)break;}
-  return best;}
+  for(const yo of[0,0.35,-0.35,0.7,-0.7,1.1,-1.1,1.6,-1.6,2.2,-2.2])for(const el of[0.85,0.6,1.1,0.4]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
+    for(let r=4;r<90;r+=1.2){q.copy(o).addScaledVector(d,r);let hb=null;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hb=b;break;}}
+      if(hb){const top=Math.max(q.y,hb.h-0.3);const a=q.clone().addScaledVector(d,-0.6);a.y=top;const score=r*(1+Math.abs(yo)*0.7)-(top-o.y)*0.6;if(top>o.y+5&&score<bs){bs=score;best=a;}break;}}}
+  if(best)return best;
+  const fw=base.clone();const a=o.clone().addScaledVector(fw,16);a.y=o.y+20;return a;}
 const hook=new THREE.Mesh(new THREE.SphereGeometry(0.18,8,6),new THREE.MeshBasicMaterial({color:0xffcc00}));hook.visible=false;scene.add(hook);
-actions.KeyR=()=>{if(PLY.car){GAME.radio&&GAME.radio();return;}if(PLY.inside||PLY.bike)return;const a=swingAnchor();if(!a){toast('Nothing to attach to. Aim at a building.');GAME.sfx&&GAME.sfx('err');return;}
+actions.KeyR=()=>{if(PLY.car){GAME.radio&&GAME.radio();return;}if(PLY.inside||PLY.bike)return;const a=swingAnchor();
   const L=PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)).distanceTo(a);PLY.swing={a,L:Math.max(4,L*0.97),t:0};const wasG=PLY.onG;PLY.onG=false;PLY.climbing=false;rope.visible=true;hook.visible=true;hook.position.copy(a);if(wasG){PLY.vel.y=Math.max(PLY.vel.y,7.5);PLY.pos.y+=0.1;}GAME.sfx&&GAME.sfx('swing');};
 actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;hook.visible=false;const sp=PLY.vel.length();if(sp>1){const d=PLY.vel.clone().normalize();PLY.vel.addScaledVector(d,3.5);}PLY.vel.y+=4.5;if(PLY.vel.length()>34)PLY.vel.setLength(34);if(sp>14)GAME.sfx&&GAME.sfx('jump');}};
 actions.KeyQ=()=>{if(PLY.inside||PLY.bike||PLY.car)return;const a=swingAnchor();if(!a){toast('Nothing to zip to.');return;}if(PLY.swing){PLY.swing=null;}const d=a.clone().sub(PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)));const L=d.length();d.normalize();PLY.vel.copy(d).multiplyScalar(Math.min(26,8+L*0.6));PLY.vel.y+=2;PLY.onG=false;PLY.zip={a,t:0.55};rope.visible=true;hook.visible=true;hook.position.copy(a);GAME.sfx&&GAME.sfx('swing');};
@@ -124,7 +125,7 @@ actions.KeyV=()=>{PLY.fp=!PLY.fp;};
 actions.KeyH=()=>{S.keys=!S.keys;$('keys').style.display=S.keys?'':'none';};
 function useBike(){if(PLY.bike){PLY.bike=false;PLY.pos.x+=Math.cos(PLY.bikeHead)*0.9;PLY.pos.z-=Math.sin(PLY.bikeHead)*0.9;return true;}
   if(bike.visible&&bike.position.distanceTo(PLY.pos)<2.4&&!PLY.inside){PLY.bike=true;PLY.bikeSpd=0;PLY.steer=0;PLY.lean=0;bike.rotation.z=0;PLY.bikeHead=bike.rotation.y;return true;}return false;}
-GAME.useBike=useBike;GAME.bike=bike;
+GAME.useBike=useBike;GAME.bike=bike;GAME.swingAnchor=swingAnchor;
 
 /* ---------- update ---------- */
 const tmp=new THREE.Vector3();
