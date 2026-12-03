@@ -560,20 +560,22 @@ GAME.toast=toast;
 
 /* ---------- player actions ---------- */
 const balls=[];const ballG=new THREE.SphereGeometry(0.15,10,8);ballG.scale(1,1,1.7);const ballM=new THREE.MeshLambertMaterial({color:0x7a3e1a});
-const rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:0xffffff}));rope.visible=false;rope.frustumCulled=false;scene.add(rope);
+const rope=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,1,6),new THREE.MeshBasicMaterial({color:0xf4f4f4}));rope.visible=false;rope.frustumCulled=false;scene.add(rope);
+const _up=new THREE.Vector3(0,1,0),_rd=new THREE.Vector3();function setRope(a,b){_rd.copy(b).sub(a);const L=_rd.length();rope.position.copy(a).addScaledVector(_rd,0.5);rope.scale.set(1,L,1);rope.quaternion.setFromUnitVectors(_up,_rd.normalize());}
 const camFwd=()=>new THREE.Vector3(-Math.sin(cy),0,-Math.cos(cy));
-actions.Space=()=>{if(PLY.car)return;if(PLY.bike){if(PLY.onG){PLY.vel.y=4.6;PLY.onG=false;GAME.sfx&&GAME.sfx('jump');}return;}if(PLY.swing)return;PLY.jumpBuf=0.14;};
+actions.Space=()=>{if(PLY.car)return;if(PLY.bike){if(PLY.onG){PLY.vel.y=5.8;PLY.trick=0;PLY.onG=false;GAME.sfx&&GAME.sfx('jump');}return;}if(PLY.swing)return;PLY.jumpBuf=0.14;};
 function tryJump(){if(PLY.jumpBuf>0&&(PLY.onG||PLY.coyote>0||PLY.climbing)){PLY.vel.y=7.6;PLY.onG=false;PLY.climbing=false;PLY.coyote=0;PLY.jumpBuf=0;GAME.sfx&&GAME.sfx('jump');}}
 actions.KeyB=()=>{if(PLY.car)return;if(PLY.inside){toast('No bikes indoors.');return;}if(PLY.bike)return;const f=camFwd();bike.position.set(PLY.pos.x+f.z*1.4,groundAt(PLY.pos.x,PLY.pos.z,PLY.pos.y),PLY.pos.z-f.x*1.4);bike.rotation.y=PLY.yaw;PLY.bikeHead=PLY.yaw;bike.visible=true;toast('Bike delivered. Press E to ride.');};
-function swingAnchor(){const base=camFwd();const o=PLY.pos.clone().add(new THREE.Vector3(0,1.6,0));const q=new THREE.Vector3();let best=null,bs=1e9;
-  for(const yo of[0,0.3,-0.3,0.6,-0.6,0.95,-0.95])for(const el of[0.55,0.8,1.05,0.35,1.3]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
-    for(let r=3;r<95;r+=1){q.copy(o).addScaledVector(d,r);let hitB=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hitB=true;break;}}
-      if(hitB){const score=r*(1+Math.abs(yo)*0.8)-(q.y-o.y)*0.3;if(q.y>o.y+4&&score<bs){bs=score;best=q.clone().addScaledVector(d,-0.6);}break;}}if(best&&yo===0)break;}
+function swingAnchor(){const hv=new THREE.Vector3(PLY.vel.x,0,PLY.vel.z);const base=hv.lengthSq()>16?hv.normalize().lerp(camFwd(),0.35).normalize():camFwd();const o=PLY.pos.clone().add(new THREE.Vector3(0,1.6,0));const q=new THREE.Vector3();let best=null,bs=1e9;
+  for(const yo of[0,0.3,-0.3,0.6,-0.6,0.95,-0.95])for(const el of[0.85,1.05,0.65,1.25,0.45]){const fw=base.clone().applyAxisAngle(new THREE.Vector3(0,1,0),yo);const d=fw.multiplyScalar(Math.cos(el)).add(new THREE.Vector3(0,Math.sin(el),0)).normalize();
+    for(let r=4;r<115;r+=1){q.copy(o).addScaledVector(d,r);let hitB=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){hitB=true;break;}}
+      if(hitB){const score=r*(1+Math.abs(yo)*0.9)-(q.y-o.y)*0.5;if(q.y>o.y+5&&score<bs){bs=score;best=q.clone().addScaledVector(d,-0.6);}break;}}if(best&&yo===0)break;}
   return best;}
 const hook=new THREE.Mesh(new THREE.SphereGeometry(0.18,8,6),new THREE.MeshBasicMaterial({color:0xffcc00}));hook.visible=false;scene.add(hook);
 actions.KeyR=()=>{if(PLY.car){GAME.radio&&GAME.radio();return;}if(PLY.inside||PLY.bike)return;const a=swingAnchor();if(!a){toast('Nothing to attach to. Aim at a building.');GAME.sfx&&GAME.sfx('err');return;}
-  const L=PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)).distanceTo(a);PLY.swing={a,L:Math.max(4,L*0.95),t:0};PLY.onG=false;PLY.climbing=false;rope.visible=true;hook.visible=true;hook.position.copy(a);PLY.vel.y=Math.max(PLY.vel.y*0.5,6.5);PLY.pos.y+=0.1;GAME.sfx&&GAME.sfx('swing');};
-actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;hook.visible=false;const h=new THREE.Vector3(PLY.vel.x,0,PLY.vel.z);if(h.lengthSq()>1)PLY.vel.addScaledVector(h.normalize(),2.5);PLY.vel.y+=3.2;}};
+  const L=PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)).distanceTo(a);PLY.swing={a,L:Math.max(4,L*0.97),t:0};const wasG=PLY.onG;PLY.onG=false;PLY.climbing=false;rope.visible=true;hook.visible=true;hook.position.copy(a);if(wasG){PLY.vel.y=Math.max(PLY.vel.y,7.5);PLY.pos.y+=0.1;}GAME.sfx&&GAME.sfx('swing');};
+actions.up_KeyR=()=>{if(PLY.swing){PLY.swing=null;rope.visible=false;hook.visible=false;const sp=PLY.vel.length();if(sp>1){const d=PLY.vel.clone().normalize();PLY.vel.addScaledVector(d,3.5);}PLY.vel.y+=4.5;if(PLY.vel.length()>34)PLY.vel.setLength(34);if(sp>14)GAME.sfx&&GAME.sfx('jump');}};
+actions.KeyQ=()=>{if(PLY.inside||PLY.bike||PLY.car)return;const a=swingAnchor();if(!a){toast('Nothing to zip to.');return;}if(PLY.swing){PLY.swing=null;}const d=a.clone().sub(PLY.pos.clone().add(new THREE.Vector3(0,1.5,0)));const L=d.length();d.normalize();PLY.vel.copy(d).multiplyScalar(Math.min(26,8+L*0.6));PLY.vel.y+=2;PLY.onG=false;PLY.zip={a,t:0.55};rope.visible=true;hook.visible=true;hook.position.copy(a);GAME.sfx&&GAME.sfx('swing');};
 actions.KeyT=()=>{if(PLY.car)return;const f=camFwd();const m=new THREE.Mesh(ballG,ballM);m.castShadow=true;m.position.copy(PLY.pos).add(new THREE.Vector3(0,1.6,0)).addScaledVector(f,0.6);scene.add(m);
   balls.push({m,v:f.multiplyScalar(17).add(new THREE.Vector3(0,6.5,0)).add(PLY.vel.clone().multiplyScalar(0.5)),life:8});if(balls.length>8){const b=balls.shift();scene.remove(b.m);}GAME.sfx&&GAME.sfx('throw');};
 actions.KeyG=()=>{if(PLY.car){GAME.horn&&GAME.horn();return;}if(PLY.bike){GAME.sfx&&GAME.sfx('ding');GAME.sfx&&setTimeout(()=>GAME.sfx('ding'),150);toast('*ring ring*');return;}PLY.emote=2.2;GAME.onEmote&&GAME.onEmote();GAME.sfx&&GAME.sfx('fight');};
@@ -592,18 +594,25 @@ function updatePlayer(dt,t){
   const P=PLY;
   if(P.car&&GAME.driveUpdate){GAME.driveUpdate(dt,t,f,s,run);}
   else if(P.bike){const v=P.bikeSpd;const sprint=run&&P.stam>0.05;if(sprint&&f>0)P.stam=Math.max(0,P.stam-dt*0.08);
-    let acc=0;if(f>0)acc=f*(sprint?4.2:3.0)*(1-Math.max(0,v)/(sprint?12.5:9));else if(f<0)acc=v>0.4?-7.5*(-f):-1.2;acc-=Math.sign(v)*(0.22+0.012*v*v);if(f===0&&Math.abs(v)<0.25){P.bikeSpd=0;acc=0;}
-    P.bikeSpd=clamp(v+acc*dt,-1.6,13);
-    const maxSt=0.6/(1+Math.abs(P.bikeSpd)*0.16);const tgtSt=-s*maxSt+(buzz>2?Math.sin(t*1.3)*0.05*Math.min(buzz,6):0);P.steer=lerp(P.steer||0,tgtSt,Math.min(1,dt*6));
+    let acc=0;if(P.onG){if(f>0)acc=f*(sprint?5.4:4.0)*(1-Math.max(0,v)/(sprint?15.5:11.5));else if(f<0)acc=v>0.4?-8.5*(-f):-1.4;acc-=Math.sign(v)*(0.12+0.007*v*v);}if(f===0&&Math.abs(v)<0.2&&P.onG){P.bikeSpd=0;acc=0;}
+    P.bikeSpd=clamp(v+acc*dt,-2,15.5);
+    const maxSt=0.56/(1+Math.abs(P.bikeSpd)*0.11);const tgtSt=(P.onG?-s*maxSt:0)+(buzz>2?Math.sin(t*1.3)*0.05*Math.min(buzz,6):0);P.steer=lerp(P.steer||0,tgtSt,1-Math.exp(-dt*9));
+    if(!P.onG&&s){P.trick=(P.trick||0)-s*dt*7.5;}
     let yr=P.bikeSpd*Math.tan(P.steer)/1.05;const wet=GAME.wx&&GAME.wx.rain>0.05;const mu=(wet?0.42:0.8)*9.8;const lat=Math.abs(P.bikeSpd*yr);
     if(lat>mu){yr*=mu/lat;P.slip=(P.slip||0)+dt;if(P.slip>0.35&&!P.skidMsg){P.skidMsg=1;toast(wet?'The wet pavement takes the corner from you.':'Back tire skids!');}}else{P.slip=0;P.skidMsg=0;}
-    P.bikeHead+=yr*dt;P.lean=lerp(P.lean||0,clamp(-Math.atan2(P.bikeSpd*yr,9.8),-0.6,0.6),Math.min(1,dt*8));
+    if(P.onG)P.bikeHead+=yr*dt;P.lean=lerp(P.lean||0,P.onG?clamp(-Math.atan2(P.bikeSpd*yr,9.8),-0.6,0.6):0,1-Math.exp(-dt*10));
     const slide=P.slip>0?0.25:0;const hx=Math.sin(P.bikeHead)*P.bikeSpd,hz=Math.cos(P.bikeHead)*P.bikeSpd;P.vel.x=lerp(hx,P.vel.x,slide);P.vel.z=lerp(hz,P.vel.z,slide);
     P.yaw=P.bikeHead;P.bikeDist+=Math.abs(P.bikeSpd)*dt;for(const w of bikeWheels)w.rotation.z-=P.bikeSpd*dt/0.34;
-    if(!drag&&Math.abs(P.bikeSpd)>2){const want=P.bikeHead+Math.PI;cy=lerp_ang(cy,want,Math.min(1,dt*1.6));}}
-  else if(P.swing){const sw=P.swing;sw.t+=dt;sw.L=clamp(sw.L-(keys.has('Space')?7*dt:0),3,90);
-    P.vel.y-=22*dt;const fw=camFwd();const hv=new THREE.Vector3(P.vel.x,0,P.vel.z);const pumpDir=hv.lengthSq()>4?hv.normalize():fw;if(f>0)P.vel.addScaledVector(pumpDir,9*dt*f);if(s){const rt=new THREE.Vector3(Math.cos(cy),0,-Math.sin(cy));P.vel.addScaledVector(rt,5*dt*s);}
-    P.vel.multiplyScalar(1-0.06*dt);if(P.vel.length()>22)P.vel.setLength(22);const hd=new THREE.Vector3(P.vel.x,0,P.vel.z);if(hd.lengthSq()>1)P.yaw=Math.atan2(hd.x,hd.z);}
+    if(!drag&&Math.abs(P.bikeSpd)>2){const want=P.bikeHead+Math.PI;cy=lerp_ang(cy,want,1-Math.exp(-dt*2.2));}}
+  else if(P.swing){const sw=P.swing;sw.t+=dt;if(keys.has('Space'))sw.L=Math.max(3,sw.L-11*dt);
+    P.vel.y-=26*dt;const hand=P.pos.clone().add(new THREE.Vector3(0,1.5,0));const rd=hand.clone().sub(sw.a);const rl=rd.length()||1;rd.multiplyScalar(1/rl);
+    const tang=P.vel.clone().addScaledVector(rd,-P.vel.dot(rd));const tl=tang.length();const low=clamp(1-(hand.y-(sw.a.y-sw.L))/Math.max(4,sw.L),0.25,1);
+    if(f>0){const td=tl>0.5?tang.multiplyScalar(1/tl):camFwd();P.vel.addScaledVector(td,17*dt*f*low);}
+    if(s){const rt=new THREE.Vector3(Math.cos(cy),0,-Math.sin(cy));P.vel.addScaledVector(rt,7*dt*s);}
+    const gnd=groundAt(P.pos.x,P.pos.z,P.pos.y);const minL=sw.a.y-1.5-gnd-0.7;if(sw.L>minL&&minL>3)sw.L=lerp(sw.L,minL,1-Math.exp(-dt*8));
+    P.vel.multiplyScalar(1-0.025*dt);if(P.vel.length()>34)P.vel.setLength(34);const hd=new THREE.Vector3(P.vel.x,0,P.vel.z);if(hd.lengthSq()>1)P.yaw=Math.atan2(hd.x,hd.z);
+    if(!drag&&hd.length()>9){cy=lerp_ang(cy,P.yaw+Math.PI,1-Math.exp(-dt*1.4));}}
+  else if(P.zip){P.zip.t-=dt;if(P.zip.t<=0||P.pos.distanceTo(P.zip.a)<3){P.zip=null;rope.visible=false;hook.visible=false;}else setRope(P.zip.a,P.pos.clone().add(new THREE.Vector3(0,1.5,0)));}
   else{const fw=camFwd(),rt=new THREE.Vector3(Math.cos(cy),0,-Math.sin(cy));
     tmp.set(0,0,0).addScaledVector(fw,f).addScaledVector(rt,s);if(tmp.lengthSq()>0)tmp.normalize();
     if(buzz>1.5&&mag>0){const wob=Math.sin(t*1.6)*0.12*Math.min(buzz,6);tmp.applyAxisAngle(new THREE.Vector3(0,1,0),wob);}
@@ -612,12 +621,12 @@ function updatePlayer(dt,t){
     else{P.vel.x+=tmp.x*7*dt*mag;P.vel.z+=tmp.z*7*dt*mag;const hs_=Math.hypot(P.vel.x,P.vel.z);const cap=Math.max(sp,hs_*(1-0.25*dt));if(hs_>cap){P.vel.x*=cap/hs_;P.vel.z*=cap/hs_;}}
     if(mag>0.05)P.yaw=Math.atan2(tmp.x,tmp.z);}
   P.jumpBuf=Math.max(0,(P.jumpBuf||0)-dt);P.coyote=P.onG?0.12:Math.max(0,(P.coyote||0)-dt);tryJump();
-  if(P.climbing){P.vel.y=4.6;}else if(!P.swing)P.vel.y-=22*dt;
+  if(P.climbing){P.vel.y=4.6;}else if(!P.swing&&!P.zip)P.vel.y-=(P.bike?24:22)*dt;
   P.pos.addScaledVector(P.vel,dt);
   if(P.swing){const sw=P.swing;const hand=P.pos.clone().add(new THREE.Vector3(0,1.5,0));const d=hand.clone().sub(sw.a);const L=d.length();d.multiplyScalar(1/(L||1));
-    if(L>sw.L){const stretch=L-sw.L;const vr=P.vel.dot(d);P.vel.addScaledVector(d,-(stretch*20+Math.max(0,vr)*6)*dt);if(L>sw.L*1.12){P.pos.addScaledVector(d,-(L-sw.L*1.12));const vr2=P.vel.dot(d);if(vr2>0)P.vel.addScaledVector(d,-vr2);}}
-    if(sw.a.y<hand.y-0.5&&L<6){actions.up_KeyR();}
-    const ra=rope.geometry.attributes.position;ra.setXYZ(0,sw.a.x,sw.a.y,sw.a.z);ra.setXYZ(1,hand.x,hand.y+0.15,hand.z);ra.needsUpdate=true;}
+    if(L>sw.L){P.pos.addScaledVector(d,-(L-sw.L));const vr=P.vel.dot(d);if(vr>0)P.vel.addScaledVector(d,-vr);}
+    if(sw.t>0.35&&sw.a.y<hand.y+0.8){actions.up_KeyR();}
+    else setRope(sw.a,P.pos.clone().add(new THREE.Vector3(0,1.65,0)));}
   if(P.inside&&GAME.roomCollide)GAME.roomCollide(P.pos);
   else if(P.car){GAME.carCollide&&GAME.carCollide();}
   else{const hit=collide(P.pos,P.bike?0.5:0.35);
@@ -627,13 +636,16 @@ function updatePlayer(dt,t){
     if(hit&&P.bike){const sp_=Math.abs(P.bikeSpd);if(sp_>6.5){P.bike=false;P.vel.set(hit.nx*3,4,hit.nz*3);P.onG=false;P.squash=0.25;S.energy=Math.max(0,S.energy-3);bike.position.copy(P.pos);bike.rotation.z=1.3;toast(['You ate it.','Wall: 1, you: 0.','A tour group watched that.'][Math.floor(Math.random()*3)]);GAME.sfx&&GAME.sfx('err');}else{P.bikeSpd*=0.4;}}}
   if(P.climbing&&mag<0.3)P.climbing=false;
   const g=P.inside?0:groundAt(P.pos.x,P.pos.z,P.pos.y);
-  if(P.pos.y<=g){P.pos.y=g;if(P.swing&&P.vel.y<0&&P.swing.t>0.5){actions.up_KeyR();}if(P.vel.y<-6)P.squash=Math.min(0.25,-P.vel.y*0.012);if(P.vel.y<-14&&!P.inside)GAME.toast&&toast('Oof. Hard landing.');P.vel.y=0;P.onG=true;if(P.swing){P.swing=null;rope.visible=false;}}else if(P.pos.y>g+0.05)P.onG=false;
+  if(P.pos.y<=g){P.pos.y=g;if(P.swing&&P.vel.y<0&&P.swing.t>0.5){actions.up_KeyR();}if(P.zip){P.zip=null;rope.visible=false;hook.visible=false;}
+    if(P.bike&&P.trick&&!P.onG){const tr=P.trick;P.trick=0;const spins=Math.round(Math.abs(tr)/(Math.PI*2));const off=Math.abs(tr-Math.round(tr/(Math.PI*2))*Math.PI*2);
+      if(Math.abs(tr)<0.6){}else if(off<0.7&&spins>0){toast(spins>1?'CLEAN '+(spins*360)+'! The quad goes nuts.':'Clean 360!','big');GAME.addSpirit&&GAME.addSpirit(spins*2);GAME.sfx&&GAME.sfx('cheer');}
+      else{P.bike=false;P.vel.set(Math.sin(P.bikeHead)*3,3,Math.cos(P.bikeHead)*3);P.squash=0.3;bike.position.copy(P.pos);bike.rotation.z=1.3;toast('You landed sideways. The bike did not.');GAME.sfx&&GAME.sfx('err');}}if(P.vel.y<-6)P.squash=Math.min(0.25,-P.vel.y*0.012);if(P.vel.y<-14&&!P.inside)GAME.toast&&toast('Oof. Hard landing.');P.vel.y=0;P.onG=true;if(P.swing){P.swing=null;rope.visible=false;}}else if(P.pos.y>g+0.05)P.onG=false;
   // character pose
   const hs=Math.hypot(P.vel.x,P.vel.z);P.ph+=dt*(P.bike?Math.abs(P.bikeSpd)*1.4:hs*2.4);
   pc.g.position.copy(P.pos);pc.g.rotation.y=lerp_ang(pc.g.rotation.y,P.yaw,Math.min(1,12*dt));pc.g.rotation.z=buzz>2?Math.sin(t*1.4)*0.03*Math.min(buzz,6):0;
-  if(P.bike){bike.position.copy(P.pos);bike.rotation.set(0,P.bikeHead,0);bikeBody.rotation.z=P.lean||0;pc.g.rotation.z=(P.lean||0)*1.05;pc.g.position.y+=0.15;pc.lLeg.rotation.x=-1.1+Math.sin(P.ph)*0.5;pc.rLeg.rotation.x=-1.1-Math.sin(P.ph)*0.5;pc.lArm.rotation.x=pc.rArm.rotation.x=-1.1;}
+  if(P.bike){bike.position.copy(P.pos);bike.rotation.set(0,P.bikeHead+(P.trick||0),0);pc.g.rotation.y=P.bikeHead+(P.trick||0);bikeBody.rotation.z=P.lean||0;pc.g.rotation.z=(P.lean||0)*1.05;pc.g.position.y+=0.15;pc.lLeg.rotation.x=-1.1+Math.sin(P.ph)*0.5;pc.rLeg.rotation.x=-1.1-Math.sin(P.ph)*0.5;pc.lArm.rotation.x=pc.rArm.rotation.x=-1.1;}
   else if(P.climbing){const c=Math.sin(t*9)*0.6;pc.lArm.rotation.x=-2.6+c;pc.rArm.rotation.x=-2.6-c;pc.lLeg.rotation.x=c*0.6;pc.rLeg.rotation.x=-c*0.6;}
-  else if(!P.onG){pc.lArm.rotation.x=pc.rArm.rotation.x=P.swing?-2.9:-0.6;pc.lLeg.rotation.x=0.4;pc.rLeg.rotation.x=-0.3;}
+  else if(!P.onG){if(P.swing){pc.rArm.rotation.x=-2.95;pc.lArm.rotation.x=-1.2;const k=clamp(P.vel.y*0.05,-0.6,0.6);pc.lLeg.rotation.x=0.5+k;pc.rLeg.rotation.x=-0.1+k;}else{pc.lArm.rotation.x=pc.rArm.rotation.x=P.zip?-2.9:-0.6;pc.lLeg.rotation.x=0.4;pc.rLeg.rotation.x=-0.3;}}
   else animChar(pc,P.ph,Math.min(1,hs/4),dt);
   if(P.emote>0){P.emote-=dt;pc.rArm.rotation.x=-2.9;pc.rArm.rotation.z=0.15;}else pc.rArm.rotation.z=0;
   pc.g.visible=!P.fp&&!P.car;P.squash=Math.max(0,(P.squash||0)-dt*1.2);pc.g.scale.set(1+P.squash*0.5,1-P.squash,1+P.squash*0.5);
@@ -646,12 +658,12 @@ function updateBalls(dt){for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.l
 
 /* ---------- camera ---------- */
 const camPos=new THREE.Vector3();let camInit=false;
-function updateCamera(dt,t){const P=PLY;const tgt=P.pos.clone().add(new THREE.Vector3(0,P.bike?1.7:1.55,0));
+function updateCamera(dt,t){const P=PLY;{const sp=P.car?0:Math.hypot(P.vel.x,P.vel.y*0.5,P.vel.z);const fv=62+clamp((sp-6)*0.9,0,16);if(Math.abs(camera.fov-fv)>0.05){camera.fov=lerp(camera.fov,fv,1-Math.exp(-dt*3));camera.updateProjectionMatrix();}}const tgt=P.pos.clone().add(new THREE.Vector3(0,P.bike?1.7:1.55,0));
   const b=S.buzz;const sway=b>1?Math.min(b,7):0;
   if(P.fp){camera.position.copy(P.pos).add(new THREE.Vector3(0,1.72,0));const look=new THREE.Vector3(-Math.sin(cy)*Math.cos(cp-0.32),Math.sin(-(cp-0.32)),-Math.cos(cy)*Math.cos(cp-0.32));camera.lookAt(camera.position.clone().add(look));}
   else{let d=P.inside?Math.min(cd,3.4):cd+(P.swing?4:0)+(P.bike?1:0)+(P.car?5:0);const pc_=P.inside?Math.min(cp,0.22):cp;if(P.inside){tgt.x+=-Math.sin(cy)*1.2;tgt.z+=-Math.cos(cy)*1.2;tgt.y=1.45;}const want=new THREE.Vector3(Math.sin(cy)*Math.cos(pc_)*d,Math.sin(pc_)*d,Math.cos(cy)*Math.cos(pc_)*d).add(tgt);
     if(P.inside&&GAME.roomClampCam)GAME.roomClampCam(want);else{const dir=want.clone().sub(tgt);const len=dir.length();dir.multiplyScalar(1/len);let ok=len;const q=new THREE.Vector3();for(let s=0.6;s<len;s+=0.4){q.copy(tgt).addScaledVector(dir,s);let blocked=false;for(const i of nearBld(q.x,q.z)){const b=bld[i];if(q.y<b.h&&q.x>=b.bb[0]&&q.x<=b.bb[2]&&q.z>=b.bb[1]&&q.z<=b.bb[3]&&pip(q.x,q.z,b.p)){blocked=true;break;}}if(blocked){ok=Math.max(0.8,s-0.4);break;}}if(ok<len)want.copy(tgt).addScaledVector(dir,ok);}if(want.y<0.4)want.y=0.4;
-    if(!camInit){camPos.copy(want);camInit=true;}const closer=camPos.distanceTo(tgt)>want.distanceTo(tgt)+0.3;camPos.lerp(want,closer?1:Math.min(1,10*dt));camera.position.copy(camPos);camera.lookAt(tgt);}
+    if(!camInit){camPos.copy(want);camInit=true;}const closer=camPos.distanceTo(tgt)>want.distanceTo(tgt)+0.3;camPos.lerp(want,closer?1:1-Math.exp(-dt*(P.swing||P.bike?7:11)));camera.position.copy(camPos);camera.lookAt(tgt);}
   if(sway){camera.rotation.z+=Math.sin(t*0.9)*0.012*sway;camera.position.y+=Math.sin(t*1.3)*0.04*sway;}}
 
 /* ---------- time & weather ---------- */
@@ -721,7 +733,7 @@ GAME.render=()=>renderer.render(scene,camera);
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,(now-last)/1000);last=now;const t=now/1000;
   if(!started){return;}
   if(!uiOpen||GAME.timeRunsInUI){const dm=dt*speed;advance(dm);}
-  const mv=updatePlayer(uiOpen?0:dt,t);if(mv.run&&mv.mag>0)S.energy=Math.max(0,S.energy-dt*0.15);
+  const fast=PLY.swing||PLY.zip||PLY.bike||PLY.car||!PLY.onG;const nsub=fast&&!uiOpen?Math.min(8,Math.max(1,Math.ceil(dt/0.0083))):1;let mv;for(let si=0;si<nsub;si++)mv=updatePlayer(uiOpen?0:dt/nsub,t);if(mv.run&&mv.mag>0)S.energy=Math.max(0,S.energy-dt*0.15);
   updateBalls(dt);updateCamera(dt,t);wxT-=dt;if(wxT<=0){wxT=0.25;applyWeather(0.25);}updateRain(dt);
   if(flash>0){flash-=dt;renderer.setClearColor(0xffffff);hemi.intensity=1.4;}
   updateMarkers(t);updateHUD(dt);updatePrompt();for(const h of hooks)h(dt,t);
@@ -1738,6 +1750,7 @@ function talk(i,pn){if(S.stinky){dlg(pn.name,'',`<div class="who"><div class="av
    {t:'"Anything going on tonight?"',fn:()=>{const d=new Date(S.gt*60000).getUTCDay(),h=G.hour();const t=d===6&&h<19?"Tailgates by the Coliseum, all day. Free food if you're friendly.":h<21?"Sigma Chi's having people over at 9. Somebody at Rock's knows the password, apparently.":"It's already going! The Row is loud. Rock's is open till 2.";say(i,pn,t);return'keep';}},
    {t:'Toss the football around (10 min)',fn:()=>{G.advance(10);G.addSpirit(1);const r=Math.random();say(i,pn,r<0.4?'Nice spiral!':r<0.8?'I caught that. Barely.':'…Sorry about your face.');return'keep';}},
    {t:known?'"See you around."':'Swap numbers',fn:()=>{if(!known){S.friends.push(pn.name+i);G.addSpirit(1);toast(pn.name+' added to your contacts.');setTimeout(()=>G.text&&G.text(pn.name,pick(['hey it\'s '+pn.name+' from Trousdale!','this is '+pn.name+'. Fight On lol','saved u in my phone as "Trousdale person"'])),20000);}}},
+   ...(G.bagHolders&&G.bagHolders.has(i)?[{t:'"Is that a Goyard?"',fn:()=>{say(i,pn,pick(["It's real. (It is not real.)","My cousin got it in Paris. My cousin has never been to Paris.","It's vintage. Vintage means Santee Alley, right?","Shh. Don't look at the stitching.","Everyone on Trousdale has one. That's how you know it's real. Statistically."]));return'keep';}}]:[]),
    {t:'Bye',alt:true}]);}
 function say(i,pn,line){dlg(pn.name,pn.year+' · '+pn.major,`<div class="who"><div class="av">${esc(pn.name[0])}</div><q>${esc(line)}</q></div>`,[{t:'Keep talking',fn:()=>{talk(i,pn);return'keep';}},{t:'Bye',alt:true}]);}
 
@@ -2017,8 +2030,8 @@ function dmIn(id,text){const t=R.dms[id]=R.dms[id]||[];t.push({me:false,t:text,a
 function dmOut(id,text,kind){const st=R.people[id];const t=R.dms[id]=R.dms[id]||[];const lastMine=t.length&&t[t.length-1].me;t.push({me:true,t:text,at:S.gt});
   if(lastMine){st.aff-=3;toast('Double text. She has noticed. She is choosing not to respond yet.');}
   const o=kind==='cringe'?0.05:odds(id,kind==='sweet'?'compliment':kind==='funny'?'funny':'genuine');const r=Math.random();const res=r<o?'good':r<o+0.35?'meh':'bad';
-  R.dmQ.push({id,due:S.gt+5+Math.random()*(res==='good'?20:70),res});st.aff=clamp(st.aff+(res==='good'?4:res==='meh'?1:-4)+(kind==='cringe'?-6:0),-30,100);}
-G.hooks.push(()=>{for(let i=R.dmQ.length-1;i>=0;i--){const q=R.dmQ[i];if(S.gt>=q.due){R.dmQ.splice(i,1);dmIn(q.id,pick(DM_REPLIES[q.res]));}}
+  R.dmQ.push({id,due:S.gt+5+Math.random()*(res==='good'?20:70)+(sitOf()===id&&Math.random()<0.4?180:0),res,txt:text});st.aff=clamp(st.aff+(res==='good'?4:res==='meh'?1:-4)+(kind==='cringe'?-6:0),-30,100);}
+G.hooks.push(()=>{for(let i=R.dmQ.length-1;i>=0;i--){const q=R.dmQ[i];if(S.gt>=q.due){R.dmQ.splice(i,1);if(q.res==='seen'){toast(PEOPLE[q.id].first+' left you on read.');continue;}dmIn(q.id,replyTo(q.id,q.txt||'',q.res));}}
   // she texts first sometimes
   if(Math.random()<0.0004){const ids=Object.keys(PEOPLE).filter(i=>R.people[i].num&&R.people[i].aff>=30);if(ids.length){const id=pick(ids);dmIn(id,pick(['what are u doing tonight','did you see the game','i\'m at '+(PL[where(id)]||PL.dulce).n+' if ur around','random but i thought of you during lecture lol']));}}});
 function dmApp(id){const ids=Object.keys(PEOPLE).filter(i=>R.people[i].num);R.unread=0;
@@ -2029,9 +2042,35 @@ function dmApp(id){const ids=Object.keys(PEOPLE).filter(i=>R.people[i].num);R.un
   const send=(txt,kind)=>{dmOut(id,txt,kind);dmApp(id);return'keep';};
   const opts=[{t:pick(DM_REPLIES.open),fn:()=>send(pick(DM_REPLIES.open).replace(/"/g,''),'genuine')},{t:'Send a funny campus meme',fn:()=>send('[meme: Traveler with sunglasses, caption "me after one Dulce burrito"]','funny')},{t:'"had fun talking today :)"',fn:()=>send('had fun talking today :)','sweet')},{t:'"u up?"',alt:true,fn:()=>send('u up?','cringe')}];
   if(st.aff>=50)opts.unshift({t:'Ask her out',gold:true,fn:()=>{askOut(id);return'keep';}});
+  if(sitOf()===id)opts.unshift({t:'"So… what are we?"',gold:true,fn:()=>{dtr(id);return'keep';}});
   if(st.dates>=2&&st.aff>=80&&R.gf!==id)opts.unshift({t:'Ask her to be your girlfriend',gold:true,fn:()=>{askGf(id);return'keep';}});
   opts.push({t:'Back',alt:true,fn:()=>{dmApp();return'keep';}});
-  dlg(p.handle,p.name+' · '+heart(st.aff)+(R.gf===id?' · your girlfriend':''),`<div style="max-height:300px;overflow:auto">${msgs||'<p class="note">No messages yet.</p>'}</div>`,opts);}
+  dlg(p.handle,p.name+' · '+heart(st.aff)+(R.gf===id?' · your girlfriend':sitOf()===id?' · situationship':''),`<div style="max-height:300px;overflow:auto" id="dmScroll">${msgs||'<p class="note">No messages yet.</p>'}</div>
+    <div style="display:flex;gap:6px;margin:10px 0"><input id="dmTxt" type="text" maxlength="200" autocomplete="off" placeholder="Type a message…" style="flex:1;padding:10px;font:600 15px Inter;border-radius:18px;border:2px solid #ffcc00;background:#1a0a0a;color:#fff"><button class="btn gold" id="dmSend">Send</button></div><p class="note">She reacts to what you actually say. Ask about her stuff, be funny, make plans. Don't be weird.</p>`,opts);
+  const box=$('dmScroll');if(box)box.scrollTop=1e6;const inp=$('dmTxt');const go=()=>{const v=(inp.value||'').trim();if(!v)return;const k=classify(id,v);if(k==='dtr'){dtr(id);return;}if(k==='plan'&&st.aff>=50){dmOut(id,v,'genuine');askOut(id);return;}dmOut(id,v,k);dmApp(id);};
+  $('dmSend').onclick=go;inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();});setTimeout(()=>inp.focus(),40);}
+const TOPIC={maya:/code|bug|hack|computer|cs|viterbi|tabs|spaces|python|java|app|startup|coffee|ministry/i,sofia:/food|dulce|burrito|story|column|write|news|game|football|coliseum|annenberg/i,leila:/market|bond|stock|rates|fed|credit|lev|finance|marshall|gym|lift|lyon|deal/i,ava:/music|band|bass|song|show|gig|vinyl|thornton|concert|jazz|playlist/i};
+const CRINGE=/u up|send pics|nudes|rate (my|me)|jawline|mew|daddy|my wife|sexy|hot girl|wyd 🥵|alpha|sigma male|looksmax/i;
+function classify(id,v){const t=v.toLowerCase();if(CRINGE.test(t))return'cringe';if(/what are we|define the relationship|\bdtr\b|are we (a thing|dating|exclusive)/i.test(t))return'dtr';
+  if(/(coffee|dulce|dinner|drinks|date|hang|tonight|this weekend|tomorrow|wanna go|want to go|get food)/i.test(t))return'plan';
+  if(TOPIC[id].test(t)||/\?$/.test(t))return'genuine';if(/(lol|lmao|haha|😂|💀|joke|traveler|tommy|fight on|bruin)/i.test(t))return'funny';if(/(cute|pretty|beautiful|miss you|thinking about you|had fun|:\)|♥|❤)/i.test(t))return'sweet';return t.length>140?'meh':'genuine';}
+function replyTo(id,txt,res){const t=(txt||'').toLowerCase();const p=PEOPLE[id];
+  if(res==='bad')return pick(['…ok','that\'s a lot','are you okay','why would you say that','👀','i\'m gonna pretend i didn\'t see that']);
+  if(t.length>140)return pick(['that\'s a paragraph','ok i read all of that. respect','tl;dr? jk. kind of']);
+  if(TOPIC[id].test(t)){const R2={maya:['ok you actually get it. it was a race condition btw','tabs. obviously. we can still be friends','come to the hackathon this weekend, i need a team member who can hold a conversation'],sofia:['ok off the record? yes. on the record? also yes','i\'m putting that in my column (anonymously)','dulce at 9? i\'ll rate your order'],leila:['long duration, short attention span. that\'s my thesis','ok you\'re the first person to text me about credit spreads and mean it','lyon at 6am. if you\'re serious'],ava:['wait you know that band??','i\'m playing friday. come. sit in the front. don\'t clap on 1 and 3','ok your music taste is a green flag']};return pick(R2[id]);}
+  if(/dulce|burrito/.test(t))return pick(['omg dulce. yes','the dulce line is a lifestyle','are you buying']);
+  if(/rock'?s|rock and reilly|reilly/.test(t))return pick(['is auggie there','rock\'s on a tuesday? bold','only if you keep auggie away from me']);
+  if(/traveler|tommy|fight on|bruin|ucla/.test(t))return pick(['FIGHT ON','beat the bruins obviously','traveler is my favorite person on campus']);
+  if(/\?$/.test(t))return res==='good'?pick(['good question actually','hmm. i\'ll tell you in person','yes. wait what was the question. yes']):pick(['idk','maybe','lol']);
+  return res==='good'?pick(DM_REPLIES.good):pick(DM_REPLIES.meh);}
+function sitOf(){if(R.gf)return null;let best=null,ba=0;for(const id in R.people){const st=R.people[id];if(st.dates>=1&&st.aff>=55&&st.aff>ba){ba=st.aff;best=id;}}return best;}
+G.sitOf=sitOf;
+function dtr(id){const p=PEOPLE[id],st=R.people[id];
+  if(st.dates>=2&&st.aff>=75){askGf(id);dmIn(id,'i was literally waiting for you to ask');return;}
+  if(st.aff>=55){st.aff+=2;dlg(p.handle,'Situationship',`<div class="who"><div class="av">${p.first[0]}</div><q>${esc(pick(["i like what we have. can we just… not label it yet?","we're two people who hang out and text every day and sometimes get dinner. that's all. for now.","ask me again after another date :)"]))}</q></div><p class="note">Still a situationship. Another good date and some more texting, then ask again.</p>`,[{t:'"Cool. Cool cool cool."',alt:true,fn:()=>{dmApp(id);return'keep';}}]);return;}
+  st.aff-=10;dlg(p.handle,'',`<div class="who"><div class="av">${p.first[0]}</div><q>oh. i think we're friends? sorry if i gave you the wrong idea</q></div>`,[{t:'"Totally. Friends."',alt:true,fn:()=>{dmApp(id);return'keep';}}]);}
+// situationship behaviour: late-night ironic texts, sometimes left on read
+G.hooks.push(()=>{const id=sitOf();if(!id)return;const h=G.hour();if((h>=23||h<2)&&Math.random()<0.0006){dmIn(id,pick(['u up? (ironically)','what are you doing rn','random but i\'m bored','come to tommy trojan. no reason']));}});
 
 /* ---------- dates & relationships ---------- */
 const VENUES=[['dulce','Coffee at Dulce',14,0],['tj','Trader Joe\'s snack picnic on McCarthy Quad',18,0],['rocks','Drinks at Rock\'s',35,21],['coliseum','A game at the Coliseum',0,0],['tommy','Night walk down Trousdale',0,0]];
@@ -2080,7 +2119,7 @@ function looksApp(){const d=day();const cutAge=R.cut?d-R.cut:null;
 /* ---------- phone integration ---------- */
 G.extraApps=[['gram','Gram (DMs)'],['glow','Glow-up'],['dating','Dating']];
 G.appHandlers={gram:()=>dmApp(),glow:()=>looksApp(),dating:()=>{const rows=Object.keys(PEOPLE).map(id=>{const p=PEOPLE[id],st=R.people[id];const w=where(id);return`<div class="li"><div class="t"><b>${st.met?esc(p.name):'???'}${R.gf===id?' · ♥ girlfriend':''}</b><small>${st.met?esc(p.year+', '+p.major)+' · '+heart(st.aff)+(st.num?' · '+esc(p.handle):''):'You haven\'t met her yet.'}</small><small>${st.met&&w?'Usually around '+esc(PL[w].n)+' right now':''}</small></div>${st.met&&w?`<button class="btn alt" data-go="${w}">Go</button>`:''}</div>`;}).join('');
-  dlg('Dating','Rizz '+rizz()+' · Looks '+looks(),`${R.gf?'<p>In a relationship with <b>'+esc(PEOPLE[R.gf].name)+'</b>. Keep texting her, and don\'t go on dates with anyone else.</p>':'<p>Single. Meet people around campus, talk, ask for numbers, DM, then ask them out.</p>'}<div class="list">${rows}</div>${R.date?'<p class="note">Date planned: '+esc(R.date.name)+' with '+esc(PEOPLE[R.date.who].first)+' at '+esc(G.fmtTime(R.date.at))+'.</p>':''}`,[{t:'Back',alt:true,fn:()=>{G.phone();return'keep';}}]);
+  dlg('Dating','Rizz '+rizz()+' · Looks '+looks(),`${R.gf?'<p>In a relationship with <b>'+esc(PEOPLE[R.gf].name)+'</b>. Keep texting her, and don\'t go on dates with anyone else.</p>':sitOf()?'<p>In a <b>situationship</b> with <b>'+esc(PEOPLE[sitOf()].name)+'</b>. Mixed signals, late-night texts. Ask "what are we?" in DMs when you\'re ready.</p>':'<p>Single. Meet people around campus, talk, ask for numbers, DM (type anything), then ask them out.</p>'}<div class="list">${rows}</div>${R.date?'<p class="note">Date planned: '+esc(R.date.name)+' with '+esc(PEOPLE[R.date.who].first)+' at '+esc(G.fmtTime(R.date.at))+'.</p>':''}`,[{t:'Back',alt:true,fn:()=>{G.phone();return'keep';}}]);
   $('dlgB').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{G.closeDlg();G.setWaypoint(PL[b.dataset.go]);});}};
 // home: skincare + shower shortcut
 const prevAct=G.placeAct;G.placeAct=p=>{if(p.id==='home'&&!S.stinky&&R.kit&&R.skinDay!==day()){prevAct(p);const box=$('dlgB').querySelector('.opts');if(box){const b=document.createElement('button');b.className='btn';b.innerHTML='<span>Skincare routine (10 min)</span>';b.onclick=()=>{R.skinDay=day();R.skin=Math.min(10,R.skin+2);G.advance(10);G.closeDlg();toast('Skincare done. Glowing.');};box.insertBefore(b,box.firstChild);}return;}prevAct(p);};
@@ -2901,7 +2940,8 @@ const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a
 const L=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
 const of21=()=>S.char.age>=21;
 const SH=S.shyam=Object.assign({met:0,quizzed:false,drip:false,failed:false,brand:''},S.shyam||{});
-const LP=S.larp=Object.assign({done:false,uber:false,paid:true,declined:0},S.larp||{});
+const LP=S.larp=Object.assign({done:false,uber:false,paid:true,declined:0,count:0,lastDay:-9,venue:'omakase'},S.larp||{});
+const dayN=()=>Math.floor(S.gt/1440);
 G.missions.push(['shyam','Find Shyam','Shyam only shows up at Palms, Fertitta Hall or Ministry of Coffee. Talk watches. (Rolex doesn\'t count.)',null,0,10]);
 G.missions.push(['larp','LARP','Run into Connor and Shyam together and say yes.',null,0,15]);
 const LOOK={skin:2,hair:0,hs:0,shirtC:'#151a2b',pantsC:'#151a2b',hat:0,build:1};
@@ -2964,52 +3004,76 @@ function freeSpot(x,z){for(let k=0;k<40;k++){const a=k*2.4,d=k*0.5;const px=x+Ma
 G.readyQ.push(()=>{const c=drip(G.makeChar(LOOK)),k=G.makeChar(G.connorLook||{skin:0,hair:1,shirtC:'#2b3a55',pantsC:'#c9b48a'});scene.add(c.g);scene.add(k.g);nameTag(c.g,'Shyam','#d4af37');nameTag(k.g,'Connor','#7dc9ff');c.g.visible=k.g.visible=false;
   duo={s:c,c:k,on:false,x:0,z:0};
   G.hotspots.push({r:3,pos:()=>duo.on&&!P.inside?[duo.x,duo.z]:[1e6,1e6],label:()=>'Talk to Connor & Shyam',fn:()=>larpAsk()});
-  G.hooks.push((dt,t)=>{const now=performance.now();const can=G.isStarted()&&!SH.failed&&!LP.done&&!P.inside&&!P.car&&!G.tripping;
+  G.hooks.push((dt,t)=>{const now=performance.now();const can=G.isStarted()&&!SH.failed&&LP.paid!==false&&dayN()-LP.lastDay>=2&&!P.inside&&!P.car&&!G.tripping;
     if(duo.on&&(now>duoUntil||!can||Math.hypot(P.pos.x-duo.x,P.pos.z-duo.z)>80)){duo.on=false;duoNext=now+300000+Math.random()*240000;}
     if(!duo.on&&can&&now>duoNext&&!$('dlg').classList.contains('on')){const cy=G.cam.cy;const fx=-Math.sin(cy),fz=-Math.cos(cy);const sp=freeSpot(P.pos.x+fx*13,P.pos.z+fz*13);duo.x=sp[0];duo.z=sp[1];duo.on=true;duoUntil=now+150000;
       toast('You spot Connor and Shyam together up ahead. They look like they\'re plotting something.','big');}
     duo.s.g.visible=duo.c.g.visible=duo.on&&!P.inside;if(!duo.on)return;
     const a=Math.atan2(P.pos.x-duo.x,P.pos.z-duo.z);duo.s.g.position.set(duo.x-0.6,0,duo.z);duo.c.g.position.set(duo.x+0.6,0,duo.z);duo.s.g.rotation.y=duo.c.g.rotation.y=a;
     duo.c.rArm.rotation.x=-0.5+Math.sin(t*3)*0.4;duo.s.lArm.rotation.x=-1.0;duo.s.lArm.rotation.z=0.5;});});
-function larpAsk(){if(LP.done){toast('"Great LARP last time." Shyam checks his watch.');return;}
-  dlg('Connor & Shyam','Together. Plotting.',`<div class="who"><div class="av" style="background:#2b3a55">CO</div><q>Perfect timing. We're LARPing tonight.</q></div><div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>Live-action role play. Tonight we are three partners at a multi-strategy fund, closing a deal over dinner. Buy-in is five hundred. It's for the vibe. You in?</q></div><p class="note">Saying yes costs $500, even if you don't have it. It also unlocks Uber Black fast travel for the rest of the game.</p>`,[
-    {t:'"I\'m in. Let\'s LARP."',gold:true,fn:()=>{startLarp();}},
-    {t:'"Not tonight."',alt:true,fn:()=>{LP.declined++;duo.on=false;duoNext=performance.now()+360000;toast('"Your loss. The fund closes without you." They walk off in perfect sync.');}}]);}
-function startLarp(){LP.done=true;LP.uber=true;LP.paid=false;duo.on=false;S.money-=500;G.logTx&&G.logTx(-500,'LARP buy-in');G.sfx('coin');toast('−$500 · LARP buy-in','money');G.complete('larp');G.save();
-  setTimeout(()=>toast('Uber Black unlocked. Open your phone to fast travel in style.','big'),600);G.enter('omakase');}
+const BOND={shyam:["Shyam. Just Shyam. One name, like a watch brand.","Martini. Stirred, actually. I'm a contrarian.","For your eyes only: the wine list.","Diamonds are forever. So is my reservation.","I could tell you about the tailor, but then I'd have to bill you.","I never take my sunglasses off indoors. It's a security clearance thing.","From Fertitta, with love.","A license to bill. That's what this is.","Live and let dine.","The world is not enough. Neither are these portions.","Rule one of the double-oh program: always know where the exits are. Rule two: never be near them when the check comes."],
+ connor:["Connor. Agent Connor. Licensed to DJ.","I don't negotiate with waiters. I negotiate with destiny.","You only live twice. Once at Rock's, once at omakase.","GoldenEye? Golden tuna. Same energy.","A view to a bill.","Quantum of solace? More like quantum of sake.","Tomorrow never dies. Neither does my tab.","Skyfall is what I call the moment the check lands.","Licence to chill. With an S. I'm American.","I'll have what Shyam's having. Stirred. Obviously."]};
+G.bondLine=who=>pick(BOND[who]||BOND.shyam);
+const VENUES=[
+ {id:'omakase',name:'Omakase 1880',room:'omakase',total:1000,courses:[['Bluefin otoro','The chef places it on your plate with tweezers. It melts.'],['Hokkaido uni','Ocean butter. Connor orders "a round of sake for the partners."'],['A5 wagyu nigiri, torched','A flame, a sizzle, gold flakes. Connor films it "for the fund."'],['Ikura with gold leaf','The gold leaf is a "supplement." Nobody asks how much.'],['Toro hand roll + sake bombs','Connor starts a chant. The chef allows it, once.']],bill:[['Omakase × 3',585],['Sake flight × 3',135],['Sake bombs (Connor ordered)',90],['Gold leaf "supplement"',40],['Tax + 22% gratuity',150]]},
+ {id:'steak',name:'The Coliseum Chophouse',room:'steak',total:1340,courses:[['Shrimp cocktail tower','It arrives on dry ice. Shyam: "The fog is for discretion."'],['Wedge salad','Connor eats only the bacon. "Protein is a love language."'],['Tomahawk ribeye for the table','Thirty-eight ounces. The waiter calls it "the deal."'],['Truffle mac and creamed spinach','Shyam requests the truffle be shaved "at a confident angle."'],['Bananas Foster, flambéed tableside','Connor tries to light his own. Security is called. Gently.']],bill:[['Tomahawk ribeye (market price)',420],['Shrimp tower',145],['Sides × 4',96],['Old Fashioneds × 6',168],['Bananas Foster',38],['"Table fire" surcharge',75],['Tax + 22% gratuity',398]]},
+ {id:'bistro',name:'Le Petit Trojan',room:'bistro',total:860,courses:[['Escargots in garlic butter','Connor: "Snails are just land oysters." Nobody corrects him.'],['French onion soup','The cheese pull goes on for eleven seconds. Shyam times it on his watch.'],['Steak frites','Shyam orders his "à point." Then explains "à point."'],['Duck confit','Connor asks for ketchup. The waiter leaves for a while.'],['Crème brûlée + espresso','You tap the sugar crust. It cracks perfectly. Shyam nods once.']],bill:[['Prix fixe × 3',375],['Bottle of Bordeaux (Shyam "had a feeling")',220],['Espresso × 3',18],['Ketchup (special request)',4],['Tax + 22% gratuity',243]]},
+ {id:'rooftop',name:'The Roof at 1923',room:'rooftop',total:1720,courses:[['Oysters on a silver tray','The DTLA skyline glows. Shyam puts his sunglasses ON.'],['Caviar bumps','Served on the back of your hand. Connor asks for a second hand.'],['Lobster roll sliders','Tiny. Expensive. Connor eats six.'],['Bottle service (sparklers included)','A server walks out with sparklers. Nobody ordered it. Everyone pretends they did.'],['A single, perfect ice cube','For your drink. It costs nineteen dollars. It is very clear.']],bill:[['Table minimum',900],['Caviar service',240],['Oysters (dozen × 2)',96],['Lobster sliders × 6',114],['"Artisanal ice"',19],['Service charge 20%',351]]},
+ {id:'trattoria',name:'Trattoria Traveler',room:'trattoria',total:720,courses:[['Burrata with heirloom tomatoes','Shyam: "Burrata is just mozzarella with a secret. Like me."'],['Cacio e pepe, tossed in a wheel of pecorino','The waiter wheels out an entire cheese. Connor applauds the cheese.'],['Lobster linguine','Connor wears a bib unironically. It suits him.'],['Osso buco','Shyam: "Bone marrow is the alpha of the meal."'],['Tiramisu + limoncello','The owner brings limoncello "on the house." It is not on the house.']],bill:[['Pastas & mains × 3',264],['Bottle of Barolo',180],['"Complimentary" limoncello × 3',36],['Cheese wheel tableside fee',60],['Tax + 22% gratuity',180]]}];
+const ENDINGS=[
+ {text:'Connor\'s phone rings. "Gotta take this, it\'s the Cayman office." Shyam stands at the same exact moment. "I\'ll help him with the Cayman office." They\'re gone. The folder lands in front of you. Just you.',share:1},
+ {text:'Shyam slides a black card across the table without looking. "Consider it a covert operation." He pays. He actually pays. Connor stares at him like he\'s seen a ghost.',share:0,when:()=>SH.drip&&Math.random()<0.5},
+ {text:'Connor reaches for his wallet. "It\'s in the Aston Martin." Shyam: "Mine too. Same Aston." There is no Aston Martin. They leave to "get it."',share:1},
+ {text:'"We split it three ways," Shyam announces. "Like gentlemen. Like double-oh agents." Connor\'s card is declined. Then Shyam\'s. Then yours isn\'t.',share:0.67},
+ {text:'Connor proposes "card roulette." He somehow rigs it. Your card is drawn. Shyam: "The odds were never in your favour. That\'s a different franchise."',share:1}];
+function larpAsk(){if(LP.paid===false){toast('Finish the last dinner first.');return;}const first=!LP.done;const v=VENUES[LP.count%VENUES.length];
+  dlg('Connor & Shyam','Together. Plotting. In sunglasses.',`<div class="who"><div class="av" style="background:#2b3a55">CO</div><q>${esc(G.bondLine('connor'))} ${first?"We're LARPing tonight.":"Mission briefing: new venue."}</q></div><div class="who"><div class="av" style="background:#151a2b;border-color:#d4af37;color:#d4af37">SH</div><q>${first?"Live-action role play. Tonight we're three partners at a multi-strategy fund, closing a deal over dinner. Buy-in is five hundred. It's for the vibe.":"Tonight's operation: <b>"+esc(v.name)+"</b>. Same cover story. We're partners. We're closing. "+esc(G.bondLine('shyam'))}</q></div><p class="note">${first?'Saying yes costs $500 and unlocks Uber Black fast travel. ':''}Dinner at ${esc(v.name)}: the check is usually around $${v.total.toLocaleString('en-US')}. Somebody always ends up paying. It's usually you.</p>`,[
+    {t:first?'"I\'m in. Let\'s LARP."':'"Briefing accepted."',gold:true,fn:()=>{startLarp(first);}},
+    {t:'"Not tonight."',alt:true,fn:()=>{LP.declined++;duo.on=false;duoNext=performance.now()+360000;toast('"'+G.bondLine('shyam')+'" They walk off in perfect sync.');}}]);}
+function startLarp(first){const v=VENUES[LP.count%VENUES.length];LP.venue=v.id;LP.count++;LP.lastDay=dayN();LP.done=true;LP.uber=true;LP.paid=false;duo.on=false;
+  if(first){S.money-=500;G.logTx&&G.logTx(-500,'LARP buy-in');G.sfx('coin');toast('−$500 · LARP buy-in','money');setTimeout(()=>toast('Uber Black unlocked. Open your phone to fast travel in style.','big'),600);}
+  G.complete('larp');G.save();G.enter(v.room);}
 
-/* ---------- the restaurant ---------- */
-const om=G.room('omakase','Omakase 1880',16,12,3.6,{floor:L(0x2a1d14),wall:L(0x1a1410),trim:L(0xb08a4a),ceil:L(0x0f0b08)});
-let seatC=null,seatS=null,chef=null;
-{const r=om;const hin=L(0xe8d6b0);r.b(10,1.05,1,hin,0,0.53,-2.6,true);r.b(10.3,0.06,1.2,L(0xf2e6c9),0,1.08,-2.6);r.b(10,0.9,0.6,L(0x3a2a1a),0,1.5,-3.6);
-  for(let i=0;i<7;i++){const st=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.2,0.72,12),L(0x3a2a1a));st.position.set(-3.6+i*1.2,0.36,-1.7);r.g.add(st);}
-  for(let i=0;i<6;i++){const ln=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.55,12),L(0xffe2b0,{emissive:0xff9a3a,emissiveIntensity:0.6}));ln.position.set(-4+i*1.6,3.0,-1.2);r.g.add(ln);}
-  const sign=textTex(['OMAKASE 1880'],{w:1024,h:160,size:96,fg:'#d4af37',font:'Georgia, serif'});r.plane(5,0.8,sign,0,2.7,-5.84);
-  const plate=(x)=>{const p=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.04,0.25),L(0x1d1d1d));p.position.set(x,1.12,-2.3);r.g.add(p);[-0.12,0.05].forEach(o=>{const n=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.06,0.07),L(0xff7a6a));n.position.set(x+o,1.17,-2.3);r.g.add(n);});};[-1.2,0,1.2].forEach(plate);
-  r.light(0xffc890,1.2,0,3.2,-1);r.light(0xffb070,0.8,-5,3.2,3);r.light(0xffb070,0.8,5,3.2,3);
-  chef=r.npc({shirtC:'#f2f2f2',pantsC:'#1d1d1f',skin:1,hair:0,hs:2,hat:0},0,-3.3,0,'stand');const hat=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.12,0.36),L(0xf2f2f2));hat.position.set(0,0.4,0);chef.c.head.add(hat);
-  seatS=r.npc(LOOK,-1.2,-1.7,Math.PI,'sit');drip(seatS.c);seatC=r.npc(G.connorLook||{skin:0,hair:1,shirtC:'#2b3a55',pantsC:'#c9b48a'},1.2,-1.7,Math.PI,'sit');
-  r.hot(0,-0.6,1.8,()=>LP.paid?'Thank the chef':'Take your seat',()=>LP.paid?toast('The chef bows. "Arigatou gozaimasu."'):dinner(0));
-  r.onEnter=()=>{seatS.g.visible=seatC.g.visible=!LP.paid;if(!LP.paid)setTimeout(()=>dinner(0),900);};}
-G.readyQ.push(()=>{const h=G.hotspots.find(h=>h.room==='omakase'&&h.x===om.ox&&Math.abs(h.z-(om.D/2-0.9))<0.01);if(h){const f=h.fn;h.label=()=>LP.paid?'Go home':'Leave';h.fn=()=>{if(!LP.paid){toast('The host steps in front of the door. "Your party\'s check, sir."');bill();return;}goHome();};}});
-const COURSES=[['Bluefin otoro','The chef places it on your plate with tweezers. It melts. Shyam closes his eyes. "This is a ten-figure fish."','Connor: "So, gentlemen. The deal. Are we long or are we LONG?"'],
-  ['Hokkaido uni','Ocean butter. Connor orders "a round of sake for the partners."','Shyam: "Our LPs will be thrilled. Who are our LPs? Doesn\'t matter. They\'re thrilled."'],
-  ['A5 wagyu nigiri, torched','A flame, a sizzle, gold flakes. Connor films it. "For the fund\'s Instagram."','Connor: "Put it on the fund\'s card." Shyam: "Which fund?" Connor: "THE fund."'],
-  ['Ikura with gold leaf','The gold leaf is a "supplement." Nobody asks how much.','Shyam taps his watch: "We close at the next course."'],
-  ['Toro hand roll + sake bombs','Connor starts a chant. The chef allows it, once.','Everyone: "SAKE! SAKE! SAKE!"']];
-function dinner(i){if(LP.paid)return;if(i>=COURSES.length){wrapUp();return;}const c=COURSES[i];
-  if(of21()){G.drink(i>=3?1.1:0.7,'sake');}else{G.advance(15);}S.hunger=Math.min(100,S.hunger+12);
-  dlg('Omakase 1880','Course '+(i+1)+' of '+COURSES.length+' · LARPing as a fund partner',`<p><b>${esc(c[0])}.</b> ${esc(c[1])}</p><p>${esc(c[2])}</p>${of21()?'':'<p class="note">You\'re under 21: your "sake" is sparkling yuzu. The LARP continues.</p>'}`,[
-    {t:i<COURSES.length-1?'Next course':'"Gentlemen, I think we have a deal."',gold:true,fn:()=>{dinner(i+1);return'keep';}},
-    {t:'Stay in character: "Let\'s circle back post-close."',fn:()=>{G.addSpirit(1);toast('Shyam: "Love that. Very GP of you."');dinner(i+1);return'keep';}}]);}
-function wrapUp(){dlg('Omakase 1880','End of the night',`<p>Connor's phone rings. "Gotta take this, it's the Cayman office." Shyam stands up at the same exact moment. "I'll help him with the Cayman office."</p><p>They're gone. The waiter places a leather folder in front of you. Just you.</p>`,[{t:'Open the folder',gold:true,fn:()=>{bill();return'keep';}}]);
-  seatS.g.visible=seatC.g.visible=false;}
-function bill(){const items=[['Omakase × 3',585],['Sake flight × 3',135],['Sake bombs (Connor ordered)',90],['Gold leaf "supplement"',40],['Tax + 22% gratuity',150]];
-  dlg('The check','Omakase 1880 · party of 3',`<div class="list">${items.map(x=>`<div class="li"><span>${esc(x[0])}</span><b>${G.money(x[1])}</b></div>`).join('')}<div class="li"><b>TOTAL</b><b style="font:700 22px Oswald">$1,000.00</b></div></div><p class="note">You have ${G.money(Math.max(0,S.money))}${S.money<0?' (you\'re already in debt)':''}. The card reader does not care.</p>`,[
-    {t:'Pay $1,000',gold:true,fn:()=>{S.money-=1000;G.logTx&&G.logTx(-1000,'Omakase 1880 (LARP dinner)');LP.paid=true;G.sfx(S.money<0?'err':'coin');G.save();
-      dlg('Omakase 1880','Paid',`<p>${S.money<0?'Approved. Somehow. Your balance is now <b>'+'−'+G.money(-S.money)+'</b>. Cardinal Bank sends a concerned notification.':'Approved.'}</p><p>Your phone buzzes. Connor: "great LARP partner 🤝". Shyam: "the uber black is on me. forever."</p>`,[{t:'Go home',gold:true,fn:goHome}]);
-      setTimeout(()=>G.text('Shyam','that was a great close. uber black is unlocked on your phone. tell no one about the check'),5000);return'keep';}}]);}
+/* ---------- the restaurants ---------- */
+const RSTYLE={omakase:{floor:0x2a1d14,wall:0x1a1410,trim:0xb08a4a,ceil:0x0f0b08,bar:0xe8d6b0,lamp:0xffe2b0},steak:{floor:0x3a2016,wall:0x2a1410,trim:0x8a6a3a,ceil:0x140c08,bar:0x5a2a1a,lamp:0xffc070},
+  bistro:{floor:0xd9cfbf,wall:0x6b2a2a,trim:0xf2e6c9,ceil:0xf2ead6,bar:0xf6f2ea,lamp:0xfff0c0},rooftop:{floor:0x2a2a30,wall:0x101420,trim:0xd4af37,ceil:0x050710,bar:0x1a1a22,lamp:0x9fd0ff},trattoria:{floor:0xb5652e,wall:0xe9d6b0,trim:0x5a3416,ceil:0xf2ead6,bar:0xf2f2f2,lamp:0xffd28a}};
+const VR={};
+function buildVenue(v){const st=RSTYLE[v.id];const r=G.room(v.room,v.name,16,12,3.8,{floor:L(st.floor),wall:L(st.wall),trim:L(st.trim),ceil:L(st.ceil)});
+  {r.b(4.4,0.76,1.6,L(st.bar),0,0.38,-2.2,true);[-1.2,0,1.2].forEach(x=>{const pl=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,0.03,16),L(0xf6f6f6));pl.position.set(x,0.78,-2.2);r.g.add(pl);});
+    const cnd=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.25,8),L(0xfff6d0,{emissive:0xffb050,emissiveIntensity:0.9}));cnd.position.set(0,0.9,-2.2);r.g.add(cnd);
+    for(let i=0;i<5;i++){const ln=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),L(st.lamp,{emissive:st.lamp,emissiveIntensity:0.6}));ln.position.set(-5+i*2.5,3.1,-1);r.g.add(ln);}
+    [[-5,2.5],[5,2.5],[-5,-1],[5,-1]].forEach(([x,z])=>{r.b(1.6,0.74,1.1,L(st.bar),x,0.37,z,true);});
+    if(v.id==='rooftop'){const sky=W.textTex(['· DTLA ·'],{w:1024,h:256,size:80,fg:'#ffd890',bg:'#0b1428'});r.plane(14,3,sky,0,2,-5.84);r.b(3,0.5,2,L(0x3a8fd0,{emissive:0x0a3050,emissiveIntensity:0.6}),5,0.05,4);}
+    const sign=W.textTex([v.name.toUpperCase()],{w:1024,h:160,size:80,fg:'#d4af37',font:'Georgia, serif'});r.plane(6,0.9,sign,0,3.0,-5.84);
+    r.light(st.lamp,1.2,0,3.4,-1);r.light(st.lamp,0.8,-5,3.4,3);r.light(st.lamp,0.8,5,3.4,3);
+    const waiter=r.npc({shirtC:'#f2f2f2',pantsC:'#1d1d1f',skin:3,hair:0,hs:2},2.4,-3.6,0,'stand');r.host=waiter;}
+  const sS=r.npc(LOOK,-1.2,-1.2,Math.PI,'sit');drip(sS.c);const sC=r.npc(G.connorLook||{skin:0,hair:1,shirtC:'#2b3a55',pantsC:'#c9b48a'},1.2,-1.2,Math.PI,'sit');
+  VR[v.id]={r,sS,sC};
+  r.hot(0,-0.3,1.9,()=>LP.paid===false&&LP.venue===v.id?'Take your seat':'Thank the staff',()=>{if(LP.paid===false&&LP.venue===v.id)dinner(0);else toast('"Merci." "Grazie." "Arigatou." Whatever applies. They smile.');});
+  const prevEnter=r.onEnter;r.onEnter=()=>{const live=LP.paid===false&&LP.venue===v.id;sS.g.visible=sC.g.visible=live;if(live)setTimeout(()=>dinner(0),900);};
+  G.readyQ.push(()=>{const h=G.hotspots.find(h=>h.room===v.room&&h.x===r.ox&&Math.abs(h.z-(r.D/2-0.9))<0.01);if(h){h.label=()=>LP.paid===false&&LP.venue===v.id?'Leave':'Go home';h.fn=()=>{if(LP.paid===false&&LP.venue===v.id){toast('The host steps in front of the door. "Your party\'s check, sir."');bill();return;}goHome();};}});
+  r.upd.push((dt,t)=>{if(!(LP.paid===false&&LP.venue===v.id))return;if(Math.random()<dt*0.12){const w=Math.random()<0.5?sS:sC;if(!w.bub)G.bubble(w,G.bondLine(w===sS?'shyam':'connor').slice(0,34),4);}});}
+VENUES.forEach(buildVenue);
+const curV=()=>VENUES.find(v=>v.id===LP.venue)||VENUES[0];
+function dinner(i){if(LP.paid!==false)return;const v=curV();if(i>=v.courses.length){wrapUp();return;}const c=v.courses[i];
+  if(of21()){G.drink(i>=3?1.0:0.6,'drinks');}else{G.advance(15);}S.hunger=Math.min(100,S.hunger+11);
+  const who=i%2?'connor':'shyam';
+  dlg(v.name,'Course '+(i+1)+' of '+v.courses.length+' · LARPing as fund partners',`<p><b>${esc(c[0])}.</b> ${esc(c[1])}</p><div class="who"><div class="av" style="background:${who==='shyam'?'#151a2b':'#2b3a55'}">${who==='shyam'?'SH':'CO'}</div><q>${esc(G.bondLine(who))}</q></div>${of21()?'':'<p class="note">You\'re under 21: your drinks are mocktails. The LARP continues.</p>'}`,[
+    {t:i<v.courses.length-1?'Next course':'"Gentlemen, I think we have a deal."',gold:true,fn:()=>{dinner(i+1);return'keep';}},
+    {t:'Stay in character: "Let\'s circle back post-close."',fn:()=>{G.addSpirit(1);toast('Shyam: "Very GP of you. Very double-oh."');dinner(i+1);return'keep';}},
+    {t:'Do your own Bond line',fn:()=>{G.addSpirit(1.5);toast(pick(['"Agent Trojan. Licensed to split the check." They clap.','"I take my sake the way I take my midterms: under pressure." Connor stands up to applaud.','"From USC, with love." Shyam slowly removes his sunglasses. Then puts them back on.']));dinner(i+1);return'keep';}}]);}
+function wrapUp(){const v=curV();const pool=ENDINGS.filter(e=>!e.when||e.when());const e=pool[(LP.count*3+Math.floor(Math.random()*pool.length))%pool.length];LP.ending=e;
+  const vs=VR[v.id];if(vs){vs.sS.g.visible=vs.sC.g.visible=false;}
+  if(e.share===0){LP.paid=true;G.addSpirit(3);G.save();dlg(v.name,'End of the night',`<p>${esc(e.text)}</p><p>"${esc(G.bondLine('shyam'))}"</p>`,[{t:'"…Thank you, Shyam."',gold:true,fn:goHome}]);setTimeout(()=>G.text&&G.text('Shyam','dinner was on me. tell no one. it ruins the mystique'),5000);return;}
+  dlg(v.name,'End of the night',`<p>${esc(e.text)}</p>`,[{t:'Open the folder',gold:true,fn:()=>{bill();return'keep';}}]);}
+function bill(){const v=curV(),e=LP.ending||ENDINGS[0];const share=e.share==null?1:e.share;const amt=Math.round(v.total*share);
+  dlg('The check',v.name+' · party of 3',`<div class="list">${v.bill.map(x=>`<div class="li"><span>${esc(x[0])}</span><b>${G.money(x[1])}</b></div>`).join('')}<div class="li"><b>TOTAL</b><b style="font:700 22px Oswald">${G.money(v.total)}</b></div>${share<1?`<div class="li"><b>Your share (after the declines)</b><b>${G.money(amt)}</b></div>`:''}</div><p class="note">You have ${G.money(Math.max(0,S.money))}${S.money<0?' (you\'re already in debt)':''}. The card reader does not care.</p>`,[
+    {t:'Pay '+G.money(amt),gold:true,fn:()=>{S.money-=amt;G.logTx&&G.logTx(-amt,v.name+' (LARP dinner)');LP.paid=true;G.sfx(S.money<0?'err':'coin');G.save();
+      dlg(v.name,'Paid',`<p>${S.money<0?'Approved. Somehow. Your balance is now <b>−'+G.money(-S.money)+'</b>. Cardinal Bank sends a concerned notification.':'Approved.'}</p><p>Connor: "${esc(G.bondLine('connor'))}" Shyam: "the uber black is on me. forever."</p>`,[{t:'Go home',gold:true,fn:goHome}]);
+      setTimeout(()=>G.text&&G.text('Connor',pick(['great op partner 🤝','mission accomplished. next op in 48 hours. burn this message','the fund thanks you for your service'])),5000);return'keep';}}]);}
 function goHome(){G.fade(()=>{G.exitRoom(true);const h=PL.home;P.pos.set(h.x+1.5,0,h.z+1.5);P.pos.y=G.groundAt(P.pos.x,P.pos.z,1);G.advance(40);toast('Your Uber Black drops you at your door. The driver says "rough close?"','big');});}
+// Bond riffs wherever Shyam shows up
+G.hooks.push((dt)=>{for(const id in inst){const n=inst[id];if(n.g.visible&&P.inside===id&&!n.bub&&Math.random()<dt*0.08)G.bubble(n,G.bondLine('shyam').slice(0,34),4);}});
 
 /* ---------- Uber Black ---------- */
 function uberApp(){if(!LP.uber){dlg('Uber Black','Invite only',`<p>"Uber Black is available to verified partners."</p><p class="note">You are not a partner. (Somebody you know might have a LARP for you.)</p>`,[{t:'Home',alt:true,fn:()=>{G.phone();return'keep';}}]);return;}
@@ -3020,6 +3084,103 @@ G.extraApps=(G.extraApps||[]).concat([['uber','Uber Black']]);G.appHandlers=Obje
 
 /* ---------- debt shows up in the HUD ---------- */
 G.hooks.push(()=>{const el=$('money');if(!el)return;if(S.money<0){el.textContent='−$'+Math.ceil(-S.money);el.style.color='#ff6b6b';}else if(el.style.color)el.style.color='';});
+}
+
+{
+'use strict';
+/* Scooter kids who send you flying, SEBI (only ever on grass, always grounding, biomechanics + handstands),
+   and fake Goyard bags all over Trousdale. */
+const G=window.GAME,W=window.__W,$=W.$,S=G.S,P=G.P,{scene,clamp,lerp,pip}=W;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=G.toast,dlg=G.dlg,PL=G.PL;const pick=a=>a[Math.floor(Math.random()*a.length)];
+const L=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
+
+/* ---------- player tumble (shared) ---------- */
+let tumble=0,tumbleAxis=1;
+G.launchPlayer=(vx,vz,up,why)=>{if(P.car)return;if(P.bike){P.bike=false;G.bike.position.copy(P.pos);G.bike.rotation.z=1.3;}P.swing=null;P.zip=null;P.climbing=false;
+  P.vel.set(vx,up,vz);P.onG=false;P.pos.y+=0.2;tumble=1.3;tumbleAxis=Math.random()<0.5?1:-1;S.energy=Math.max(0,S.energy-3);G.sfx('err');if(why)toast(why,'big');};
+G.hooks.push(dt=>{if(tumble>0&&G.playerG){tumble-=dt;const k=1-tumble/1.3;G.playerG.rotation.x=tumble>0?tumbleAxis*k*Math.PI*2.2:0;if(tumble<=0)G.playerG.rotation.x=0;}});
+
+/* ---------- SCOOTERS ---------- */
+G.readyQ.push(()=>{const camp=G.campusPolys||[];
+  const paths=W.roadPolys.filter(r=>r.t==='f'&&r.w>=2.5&&r.p.length>=2).map(r=>{let Ln=0;const cum=[0];for(let i=1;i<r.p.length;i++){Ln+=Math.hypot(r.p[i][0]-r.p[i-1][0],r.p[i][1]-r.p[i-1][1]);cum.push(Ln);}return{p:r.p,cum,L:Ln};})
+    .filter(q=>q.L>40&&camp.some(c=>pip(q.p[0][0],q.p[0][1],c)));
+  if(!paths.length)return;
+  const posAt=(pa,s)=>{const c=pa.cum;let k=1;while(k<c.length-1&&c[k]<s)k++;const a=pa.p[k-1],b=pa.p[k];const f=(s-c[k-1])/((c[k]-c[k-1])||1);return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.atan2(b[0]-a[0],b[1]-a[1])];};
+  const R=[];const N=16;
+  for(let i=0;i<N;i++){const c=G.makeChar({skin:i%5,hair:(i*3)%6,hs:i%4,shirt:(i*2)%6,pants:i%5,hat:i%4===0?3:i%4===2?1:0,build:i%3});
+    const sc=new THREE.Group();const deck=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.06,0.95),L(0x1d1d1f));deck.position.y=0.12;sc.add(deck);
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,1.05,6),L(0x2f2f2f));stem.position.set(0,0.62,0.42);stem.rotation.x=-0.12;sc.add(stem);
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.04,0.04),L(0x2f2f2f));bar.position.set(0,1.13,0.36);sc.add(bar);
+    const acc=[0x7fc65a,0xff7a1a,0x2bb3e0,0xff4fa0][i%4];[0.4,-0.4].forEach(z=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.06,12),L(0x111111));w.rotation.z=Math.PI/2;w.position.set(0,0.1,z);sc.add(w);});
+    const lt=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.04,0.02),L(acc,{emissive:acc,emissiveIntensity:0.8}));lt.position.set(0,1.0,0.47);sc.add(lt);
+    const g=new THREE.Group();g.add(sc);c.g.position.set(0,0.15,-0.05);g.add(c.g);c.lLeg.rotation.x=0.15;c.rLeg.rotation.x=-0.25;c.lArm.rotation.x=c.rArm.rotation.x=-1.1;scene.add(g);
+    const pa=paths[(i*37)%paths.length];R.push({g,c,pa,s:Math.random()*pa.L,d:Math.random()<0.5?1:-1,v:6+Math.random()*2.5,stop:0,cool:0,swerve:Math.random()*6});}
+  G.scooters=R;
+  const LINES=['A scooter kid clips you at full speed. You fly.','SCOOTER. You are airborne. The rider yells "MY BAD" without slowing down.','You get absolutely sent by a Lime. Somewhere, a tour group gasps.','A scooter comes out of nowhere on Trousdale. You do a full rotation. 8/10 landing.','"ON YOUR LEFT—" too late. You\'re on the ground.'];
+  G.hooks.push((dt,t)=>{const h=G.hour();const on=!P.inside&&h>=7&&h<23;
+    for(const r of R){r.g.visible=on;if(!on)continue;if(r.cool>0)r.cool-=dt;
+      if(r.stop>0){r.stop-=dt;}else{r.s+=r.d*r.v*dt;if(r.s>r.pa.L||r.s<0){r.pa=paths[Math.floor(Math.random()*paths.length)];r.d=Math.random()<0.5?1:-1;r.s=r.d>0?0:r.pa.L;}}
+      const p=posAt(r.pa,clamp(r.s,0,r.pa.L));const sw=Math.sin(t*1.3+r.swerve)*0.8;const yaw=p[2]+(r.d<0?Math.PI:0);
+      const ox=Math.cos(yaw)*sw,oz=-Math.sin(yaw)*sw;r.g.position.set(p[0]+ox,0,p[1]+oz);r.g.rotation.y=yaw;r.g.rotation.z=Math.sin(t*1.3+r.swerve)*0.06;
+      // hit check
+      if(r.stop<=0&&r.cool<=0&&!P.car&&P.pos.y<1.2&&tumble<=0){const dx=P.pos.x-r.g.position.x,dz=P.pos.z-r.g.position.z;const d=Math.hypot(dx,dz);
+        if(d<1.05){const fx=Math.sin(yaw),fz=Math.cos(yaw);const ax=dx/(d||1),az=dz/(d||1);G.launchPlayer(fx*r.v*1.6+ax*4,fz*r.v*1.6+az*4,8.5+Math.random()*2,pick(LINES));r.cool=4;r.stop=0.9;G.bubble(r,pick(['MY BAD!!','SORRY BRO','ON YOUR LEFT','bro was in the bike lane']),2.5);G.addSpirit(-0.5);}
+        else if(d<6&&Math.random()<dt*0.6)G.sfx('ding');}}});});
+
+/* ---------- SEBI: only on grass, always grounding ---------- */
+let sebi=null;
+G.readyQ.push(()=>{const camp=G.campusPolys||[];const polys=W.WD.A.filter(a=>a[0]==='g'||a[0]==='f').map(a=>W.unflat(a[1])).filter(p=>{const cx=p.reduce((s,q)=>s+q[0],0)/p.length,cz=p.reduce((s,q)=>s+q[1],0)/p.length;return camp.some(c=>pip(cx,cz,c));});
+  const area=p=>{let a=0;for(let i=0;i<p.length;i++){const j=(i+1)%p.length;a+=p[i][0]*p[j][1]-p[j][0]*p[i][1];}return Math.abs(a)/2;};
+  const grass=polys.filter(p=>area(p)>250).sort((a,b)=>Math.hypot(a[0][0]-PL.mccarthy.x,a[0][1]-PL.mccarthy.z)-Math.hypot(b[0][0]-PL.mccarthy.x,b[0][1]-PL.mccarthy.z));
+  if(!grass.length)return;
+  const spotIn=p=>{const xs=p.map(q=>q[0]),zs=p.map(q=>q[1]);for(let k=0;k<60;k++){const x=lerp(Math.min(...xs),Math.max(...xs),Math.random()),z=lerp(Math.min(...zs),Math.max(...zs),Math.random());if(pip(x,z,p)&&!W.nearBld(x,z).some(j=>pip(x,z,W.bld[j].p)))return[x,z];}const cx=xs.reduce((a,b)=>a+b)/xs.length,cz=zs.reduce((a,b)=>a+b)/zs.length;return[cx,cz];};
+  const c=G.makeChar({skin:1,hair:3,hs:1,shirtC:'#e8e2d2',pantsC:'#6b7a5a',hat:0,build:1});[c.lLeg,c.rLeg].forEach(l=>{const sh=l.children[1];if(sh)sh.material=L(0xe0b18e);});
+  scene.add(c.g);const nm=W.label('Sebi',0,2.6,0,{max:60,k:0.75,fg:'#8ee07a'});scene.remove(nm);c.g.add(nm);nm.position.set(0,2.5,0);
+  sebi={c,g:c.g,grass,spotIn,poly:grass[0],mode:'ground',hand:0,lastDay:-1,ph:0};const sp=spotIn(grass[0]);c.g.position.set(sp[0],0,sp[1]);
+  G.sebi=sebi;
+  G.hotspots.push({r:2.8,pos:()=>sebi.g.visible?[sebi.g.position.x,sebi.g.position.z]:[1e6,1e6],label:()=>'Talk to Sebi (he\'s grounding)',fn:()=>sebiTalk()});
+  G.hooks.push((dt,t)=>{const d=Math.floor(S.gt/1440);sebi.g.visible=!P.inside;if(!sebi.g.visible)return;
+    // moves to a new patch of grass a few times a day (never leaves grass)
+    const slot=d*4+Math.floor(G.hour()/6);if(slot!==sebi.lastDay){sebi.lastDay=slot;sebi.poly=slot%3===0?grass[0]:grass[slot%grass.length];const s2=spotIn(sebi.poly);sebi.g.position.set(s2[0],0,s2[1]);}
+    sebi.ph+=dt;const c=sebi.c;
+    if(sebi.hand>0){sebi.hand-=dt;const up=clamp(Math.min((9-sebi.hand)*1.6,sebi.hand*2),0,1);sebi.g.rotation.x=Math.PI*up;sebi.g.position.y=up*1.85;c.lArm.rotation.x=c.rArm.rotation.x=-3.1;c.lLeg.rotation.x=Math.sin(t*2)*0.15;c.rLeg.rotation.x=-Math.sin(t*2)*0.15;sebi.g.rotation.z=Math.sin(t*1.7)*0.07;
+      if(sebi.hand<=0){sebi.g.rotation.x=0;sebi.g.rotation.z=0;sebi.g.position.y=0;}}
+    else{const breathe=Math.sin(sebi.ph*0.8);c.lArm.rotation.z=0.9+breathe*0.08;c.rArm.rotation.z=-0.9-breathe*0.08;c.lArm.rotation.x=c.rArm.rotation.x=-0.2;c.head.rotation.x=-0.25;c.lLeg.rotation.x=c.rLeg.rotation.x=0;
+      const dx=P.pos.x-sebi.g.position.x,dz=P.pos.z-sebi.g.position.z;if(Math.hypot(dx,dz)<5)sebi.g.rotation.y=Math.atan2(dx,dz);}});});
+const BIO=["Your feet have 26 bones each, bro. Shoes are a cast. You're walking around in two casts.","Ground reaction force. Every step, the earth pushes back on you. Most people don't even say thank you.","Proprioception is your body knowing where it is in space. Mine knows exactly. It's right here. On the grass.","Fascia is one continuous web, head to toe. Tight calves? That's your scalp's fault. Probably.","Your center of mass sits just in front of your sacrum. Mine's a little lower. From all the grounding.","The posterior chain is the most underrated team on campus. Glutes, hamstrings, erectors. Fight On, posterior chain.","Barefoot gait means you land midfoot, not heel. Heel striking is basically a micro car crash, every step.","Handstands are just standing, but with better leverage. Gravity's the same. You're just disagreeing with it.","Hip flexors get short from sitting in Leavey for eight hours. Then you wonder why your back hurts. It's the chairs, bro.","The tibialis anterior is the shin muscle nobody trains. I train it. On grass. Barefoot. Obviously.","Wrist extension is the gateway to inversion. You gotta earn the handstand at the wrist first.","Concrete has zero give. Grass has give. Your joints can feel the difference. Mine send me thank-you notes."];
+function sebiTalk(){const s=G.sebi;if(!s)return;s.hand=9;G.addSpirit(0.4);
+  dlg('Sebi','On the grass · barefoot · grounding',`<div class="who"><div class="av" style="background:#5a8a3a">SB</div><q>${esc(pick(BIO))}</q></div><p class="note">He kicks up into a handstand mid-sentence and keeps talking upside down.</p>`,[
+    {t:'"Tell me more about biomechanics."',fn:()=>{s.hand=9;dlg('Sebi','Upside down',`<div class="who"><div class="av" style="background:#5a8a3a">SB</div><q>${esc(pick(BIO))} …Hold on, I'm going to switch to one arm.</q></div>`,[{t:'"Keep going."',fn:()=>{sebiTalk();return'keep';}},{t:'Back away slowly',alt:true}]);return'keep';}},
+    {t:'Ground with Sebi (20 min)',fn:()=>{if(P.bike){toast('Get off the bike. Feet on grass.');return;}G.advance(20);S.energy=Math.min(100,S.energy+12);S.buzz=Math.max(0,S.buzz-0.4);G.addSpirit(2);toast('Shoes off. Feet on grass. Sebi breathes with you. You feel weirdly great.','big');}},
+    {t:'Try a handstand next to him',gold:true,fn:()=>{handstand();return'keep';}},
+    {t:'Leave',alt:true}]);}
+function handstand(){const LIM=10;let tilt=0,vel=0,el=0,done=false,inp=0;
+  dlg('Handstand','A / D (or the buttons) to stay balanced for 10 seconds',`<canvas id="mg" width="640" height="300"></canvas><div class="opts" style="flex-direction:row"><button class="btn" id="hsL" style="flex:1">◀ Lean</button><button class="btn" id="hsR" style="flex:1">Lean ▶</button></div><p id="mgt">Sebi: "Stack your joints. Wrists, elbows, shoulders, hips. Breathe."</p>`,[{t:'Come down',alt:true}]);
+  const cv=$('mg'),g=cv.getContext('2d');const keys=G.keys;
+  const hb=(id,v)=>{const b=$(id);b.onpointerdown=e=>{e.preventDefault();inp=v;};b.onpointerup=b.onpointerleave=()=>inp=0;};hb('hsL',-1);hb('hsR',1);
+  let last=performance.now();const loop=now=>{if(!document.body.contains(cv))return;const dt=Math.min(0.05,(now-last)/1000);last=now;if(!done){el+=dt;
+      const k=(G.S.buzz>2?1.6:1);const push=(keys.has('KeyA')||keys.has('ArrowLeft')?-1:0)+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)+inp;
+      vel+=(tilt*2.6*k+(Math.random()-0.5)*1.2*k+push*-3.2)*dt;vel*=0.985;tilt+=vel*dt;
+      if(Math.abs(tilt)>0.9){done=true;P.squash=0.3;$('mgt').textContent='You topple into the grass. Sebi: "The grass caught you. That\'s the point of grass."';G.addSpirit(0.5);}
+      else if(el>=LIM){done=true;$('mgt').textContent='TEN SECONDS. Sebi drops down and hugs you. "Your fascia is SO happy right now."';G.addSpirit(4);G.sfx('cheer');S.energy=Math.max(0,S.energy-4);}}
+    g.fillStyle='#4d7a32';g.fillRect(0,0,640,300);g.fillStyle='#5f9a3e';for(let i=0;i<120;i++)g.fillRect((i*53)%640,220+((i*17)%80),2,8);
+    g.save();g.translate(320,250);g.rotate(tilt);g.fillStyle='#f1d1b5';g.fillRect(-28,-6,14,40);g.fillRect(14,-6,14,40);g.fillStyle='#990000';g.fillRect(-26,-110,52,104);g.fillStyle='#2e4a72';g.fillRect(-24,-200,20,92);g.fillRect(4,-200,20,92);g.fillStyle='#f1d1b5';g.beginPath();g.arc(0,20,18,0,7);g.fill();g.restore();
+    g.fillStyle='#fff';g.font='700 22px Oswald';g.textAlign='left';g.fillText(Math.min(LIM,el).toFixed(1)+' / '+LIM+'s',16,30);g.textAlign='right';g.fillText('Balance '+Math.max(0,Math.round((1-Math.abs(tilt)/0.9)*100))+'%',624,30);
+    if(!done)requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+
+/* ---------- FAKE GOYARD BAGS on a lot of the crowd ---------- */
+G.readyQ.push(()=>{const npcs=G.npcs||[];const N=npcs.length;if(!N)return;
+  const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d');const BG=['#1d1d1f','#2b4a7a','#8a2a2a','#2f5d3a','#f2f2f2','#d9a321'];
+  g.fillStyle='#1d1d1f';g.fillRect(0,0,128,128);for(let y=0;y<128;y+=8)for(let x=0;x<128;x+=8){g.fillStyle=(x+y)%16?'#c8b27a':'#e8dcc0';g.beginPath();g.moveTo(x,y+6);g.lineTo(x+4,y+2);g.lineTo(x+8,y+6);g.lineTo(x+6,y+6);g.lineTo(x+4,y+4);g.lineTo(x+2,y+6);g.fill();}
+  g.fillStyle='rgba(255,255,255,.85)';g.font='700 11px Inter';g.fillText('GOYARD-ish',22,70);
+  const tex=new THREE.CanvasTexture(c);const bagG=new THREE.BoxGeometry(0.42,0.34,0.14);bagG.translate(0.34,0.98,0);
+  const strapG=new THREE.BoxGeometry(0.03,0.42,0.03);strapG.translate(0.3,1.33,0);
+  const holders=[];for(let i=0;i<N;i++)if(i%3===0||i%7===0)holders.push(i);
+  const bag=new THREE.InstancedMesh(bagG,new THREE.MeshLambertMaterial({map:tex,color:0xffffff}),holders.length),strap=new THREE.InstancedMesh(strapG,new THREE.MeshLambertMaterial({color:0x6b4a2e}),holders.length);
+  holders.forEach((h,k)=>{bag.setColorAt(k,new THREE.Color(BG[k%BG.length]).lerp(new THREE.Color(0xffffff),0.55));});bag.frustumCulled=strap.frustumCulled=false;bag.castShadow=true;scene.add(bag,strap);
+  const d=new THREE.Object3D();G.bagHolders=new Set(holders);
+  G.hooks.push(()=>{const vis=G.npcVisN||0;holders.forEach((i,k)=>{const n=npcs[i];if(i<vis&&!P.inside){d.position.set(n.x,0,n.z);d.rotation.set(0,n.yaw,0);}else d.position.set(0,-60,0);d.updateMatrix();bag.setMatrixAt(k,d.matrix);strap.setMatrixAt(k,d.matrix);});bag.instanceMatrix.needsUpdate=strap.instanceMatrix.needsUpdate=true;});});
 }
 
 </script>

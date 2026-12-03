@@ -89,8 +89,8 @@ function dmIn(id,text){const t=R.dms[id]=R.dms[id]||[];t.push({me:false,t:text,a
 function dmOut(id,text,kind){const st=R.people[id];const t=R.dms[id]=R.dms[id]||[];const lastMine=t.length&&t[t.length-1].me;t.push({me:true,t:text,at:S.gt});
   if(lastMine){st.aff-=3;toast('Double text. She has noticed. She is choosing not to respond yet.');}
   const o=kind==='cringe'?0.05:odds(id,kind==='sweet'?'compliment':kind==='funny'?'funny':'genuine');const r=Math.random();const res=r<o?'good':r<o+0.35?'meh':'bad';
-  R.dmQ.push({id,due:S.gt+5+Math.random()*(res==='good'?20:70),res});st.aff=clamp(st.aff+(res==='good'?4:res==='meh'?1:-4)+(kind==='cringe'?-6:0),-30,100);}
-G.hooks.push(()=>{for(let i=R.dmQ.length-1;i>=0;i--){const q=R.dmQ[i];if(S.gt>=q.due){R.dmQ.splice(i,1);dmIn(q.id,pick(DM_REPLIES[q.res]));}}
+  R.dmQ.push({id,due:S.gt+5+Math.random()*(res==='good'?20:70)+(sitOf()===id&&Math.random()<0.4?180:0),res,txt:text});st.aff=clamp(st.aff+(res==='good'?4:res==='meh'?1:-4)+(kind==='cringe'?-6:0),-30,100);}
+G.hooks.push(()=>{for(let i=R.dmQ.length-1;i>=0;i--){const q=R.dmQ[i];if(S.gt>=q.due){R.dmQ.splice(i,1);if(q.res==='seen'){toast(PEOPLE[q.id].first+' left you on read.');continue;}dmIn(q.id,replyTo(q.id,q.txt||'',q.res));}}
   // she texts first sometimes
   if(Math.random()<0.0004){const ids=Object.keys(PEOPLE).filter(i=>R.people[i].num&&R.people[i].aff>=30);if(ids.length){const id=pick(ids);dmIn(id,pick(['what are u doing tonight','did you see the game','i\'m at '+(PL[where(id)]||PL.dulce).n+' if ur around','random but i thought of you during lecture lol']));}}});
 function dmApp(id){const ids=Object.keys(PEOPLE).filter(i=>R.people[i].num);R.unread=0;
@@ -101,9 +101,35 @@ function dmApp(id){const ids=Object.keys(PEOPLE).filter(i=>R.people[i].num);R.un
   const send=(txt,kind)=>{dmOut(id,txt,kind);dmApp(id);return'keep';};
   const opts=[{t:pick(DM_REPLIES.open),fn:()=>send(pick(DM_REPLIES.open).replace(/"/g,''),'genuine')},{t:'Send a funny campus meme',fn:()=>send('[meme: Traveler with sunglasses, caption "me after one Dulce burrito"]','funny')},{t:'"had fun talking today :)"',fn:()=>send('had fun talking today :)','sweet')},{t:'"u up?"',alt:true,fn:()=>send('u up?','cringe')}];
   if(st.aff>=50)opts.unshift({t:'Ask her out',gold:true,fn:()=>{askOut(id);return'keep';}});
+  if(sitOf()===id)opts.unshift({t:'"So… what are we?"',gold:true,fn:()=>{dtr(id);return'keep';}});
   if(st.dates>=2&&st.aff>=80&&R.gf!==id)opts.unshift({t:'Ask her to be your girlfriend',gold:true,fn:()=>{askGf(id);return'keep';}});
   opts.push({t:'Back',alt:true,fn:()=>{dmApp();return'keep';}});
-  dlg(p.handle,p.name+' · '+heart(st.aff)+(R.gf===id?' · your girlfriend':''),`<div style="max-height:300px;overflow:auto">${msgs||'<p class="note">No messages yet.</p>'}</div>`,opts);}
+  dlg(p.handle,p.name+' · '+heart(st.aff)+(R.gf===id?' · your girlfriend':sitOf()===id?' · situationship':''),`<div style="max-height:300px;overflow:auto" id="dmScroll">${msgs||'<p class="note">No messages yet.</p>'}</div>
+    <div style="display:flex;gap:6px;margin:10px 0"><input id="dmTxt" type="text" maxlength="200" autocomplete="off" placeholder="Type a message…" style="flex:1;padding:10px;font:600 15px Inter;border-radius:18px;border:2px solid #ffcc00;background:#1a0a0a;color:#fff"><button class="btn gold" id="dmSend">Send</button></div><p class="note">She reacts to what you actually say. Ask about her stuff, be funny, make plans. Don't be weird.</p>`,opts);
+  const box=$('dmScroll');if(box)box.scrollTop=1e6;const inp=$('dmTxt');const go=()=>{const v=(inp.value||'').trim();if(!v)return;const k=classify(id,v);if(k==='dtr'){dtr(id);return;}if(k==='plan'&&st.aff>=50){dmOut(id,v,'genuine');askOut(id);return;}dmOut(id,v,k);dmApp(id);};
+  $('dmSend').onclick=go;inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();});setTimeout(()=>inp.focus(),40);}
+const TOPIC={maya:/code|bug|hack|computer|cs|viterbi|tabs|spaces|python|java|app|startup|coffee|ministry/i,sofia:/food|dulce|burrito|story|column|write|news|game|football|coliseum|annenberg/i,leila:/market|bond|stock|rates|fed|credit|lev|finance|marshall|gym|lift|lyon|deal/i,ava:/music|band|bass|song|show|gig|vinyl|thornton|concert|jazz|playlist/i};
+const CRINGE=/u up|send pics|nudes|rate (my|me)|jawline|mew|daddy|my wife|sexy|hot girl|wyd 🥵|alpha|sigma male|looksmax/i;
+function classify(id,v){const t=v.toLowerCase();if(CRINGE.test(t))return'cringe';if(/what are we|define the relationship|\bdtr\b|are we (a thing|dating|exclusive)/i.test(t))return'dtr';
+  if(/(coffee|dulce|dinner|drinks|date|hang|tonight|this weekend|tomorrow|wanna go|want to go|get food)/i.test(t))return'plan';
+  if(TOPIC[id].test(t)||/\?$/.test(t))return'genuine';if(/(lol|lmao|haha|😂|💀|joke|traveler|tommy|fight on|bruin)/i.test(t))return'funny';if(/(cute|pretty|beautiful|miss you|thinking about you|had fun|:\)|♥|❤)/i.test(t))return'sweet';return t.length>140?'meh':'genuine';}
+function replyTo(id,txt,res){const t=(txt||'').toLowerCase();const p=PEOPLE[id];
+  if(res==='bad')return pick(['…ok','that\'s a lot','are you okay','why would you say that','👀','i\'m gonna pretend i didn\'t see that']);
+  if(t.length>140)return pick(['that\'s a paragraph','ok i read all of that. respect','tl;dr? jk. kind of']);
+  if(TOPIC[id].test(t)){const R2={maya:['ok you actually get it. it was a race condition btw','tabs. obviously. we can still be friends','come to the hackathon this weekend, i need a team member who can hold a conversation'],sofia:['ok off the record? yes. on the record? also yes','i\'m putting that in my column (anonymously)','dulce at 9? i\'ll rate your order'],leila:['long duration, short attention span. that\'s my thesis','ok you\'re the first person to text me about credit spreads and mean it','lyon at 6am. if you\'re serious'],ava:['wait you know that band??','i\'m playing friday. come. sit in the front. don\'t clap on 1 and 3','ok your music taste is a green flag']};return pick(R2[id]);}
+  if(/dulce|burrito/.test(t))return pick(['omg dulce. yes','the dulce line is a lifestyle','are you buying']);
+  if(/rock'?s|rock and reilly|reilly/.test(t))return pick(['is auggie there','rock\'s on a tuesday? bold','only if you keep auggie away from me']);
+  if(/traveler|tommy|fight on|bruin|ucla/.test(t))return pick(['FIGHT ON','beat the bruins obviously','traveler is my favorite person on campus']);
+  if(/\?$/.test(t))return res==='good'?pick(['good question actually','hmm. i\'ll tell you in person','yes. wait what was the question. yes']):pick(['idk','maybe','lol']);
+  return res==='good'?pick(DM_REPLIES.good):pick(DM_REPLIES.meh);}
+function sitOf(){if(R.gf)return null;let best=null,ba=0;for(const id in R.people){const st=R.people[id];if(st.dates>=1&&st.aff>=55&&st.aff>ba){ba=st.aff;best=id;}}return best;}
+G.sitOf=sitOf;
+function dtr(id){const p=PEOPLE[id],st=R.people[id];
+  if(st.dates>=2&&st.aff>=75){askGf(id);dmIn(id,'i was literally waiting for you to ask');return;}
+  if(st.aff>=55){st.aff+=2;dlg(p.handle,'Situationship',`<div class="who"><div class="av">${p.first[0]}</div><q>${esc(pick(["i like what we have. can we just… not label it yet?","we're two people who hang out and text every day and sometimes get dinner. that's all. for now.","ask me again after another date :)"]))}</q></div><p class="note">Still a situationship. Another good date and some more texting, then ask again.</p>`,[{t:'"Cool. Cool cool cool."',alt:true,fn:()=>{dmApp(id);return'keep';}}]);return;}
+  st.aff-=10;dlg(p.handle,'',`<div class="who"><div class="av">${p.first[0]}</div><q>oh. i think we're friends? sorry if i gave you the wrong idea</q></div>`,[{t:'"Totally. Friends."',alt:true,fn:()=>{dmApp(id);return'keep';}}]);}
+// situationship behaviour: late-night ironic texts, sometimes left on read
+G.hooks.push(()=>{const id=sitOf();if(!id)return;const h=G.hour();if((h>=23||h<2)&&Math.random()<0.0006){dmIn(id,pick(['u up? (ironically)','what are you doing rn','random but i\'m bored','come to tommy trojan. no reason']));}});
 
 /* ---------- dates & relationships ---------- */
 const VENUES=[['dulce','Coffee at Dulce',14,0],['tj','Trader Joe\'s snack picnic on McCarthy Quad',18,0],['rocks','Drinks at Rock\'s',35,21],['coliseum','A game at the Coliseum',0,0],['tommy','Night walk down Trousdale',0,0]];
@@ -152,7 +178,7 @@ function looksApp(){const d=day();const cutAge=R.cut?d-R.cut:null;
 /* ---------- phone integration ---------- */
 G.extraApps=[['gram','Gram (DMs)'],['glow','Glow-up'],['dating','Dating']];
 G.appHandlers={gram:()=>dmApp(),glow:()=>looksApp(),dating:()=>{const rows=Object.keys(PEOPLE).map(id=>{const p=PEOPLE[id],st=R.people[id];const w=where(id);return`<div class="li"><div class="t"><b>${st.met?esc(p.name):'???'}${R.gf===id?' · ♥ girlfriend':''}</b><small>${st.met?esc(p.year+', '+p.major)+' · '+heart(st.aff)+(st.num?' · '+esc(p.handle):''):'You haven\'t met her yet.'}</small><small>${st.met&&w?'Usually around '+esc(PL[w].n)+' right now':''}</small></div>${st.met&&w?`<button class="btn alt" data-go="${w}">Go</button>`:''}</div>`;}).join('');
-  dlg('Dating','Rizz '+rizz()+' · Looks '+looks(),`${R.gf?'<p>In a relationship with <b>'+esc(PEOPLE[R.gf].name)+'</b>. Keep texting her, and don\'t go on dates with anyone else.</p>':'<p>Single. Meet people around campus, talk, ask for numbers, DM, then ask them out.</p>'}<div class="list">${rows}</div>${R.date?'<p class="note">Date planned: '+esc(R.date.name)+' with '+esc(PEOPLE[R.date.who].first)+' at '+esc(G.fmtTime(R.date.at))+'.</p>':''}`,[{t:'Back',alt:true,fn:()=>{G.phone();return'keep';}}]);
+  dlg('Dating','Rizz '+rizz()+' · Looks '+looks(),`${R.gf?'<p>In a relationship with <b>'+esc(PEOPLE[R.gf].name)+'</b>. Keep texting her, and don\'t go on dates with anyone else.</p>':sitOf()?'<p>In a <b>situationship</b> with <b>'+esc(PEOPLE[sitOf()].name)+'</b>. Mixed signals, late-night texts. Ask "what are we?" in DMs when you\'re ready.</p>':'<p>Single. Meet people around campus, talk, ask for numbers, DM (type anything), then ask them out.</p>'}<div class="list">${rows}</div>${R.date?'<p class="note">Date planned: '+esc(R.date.name)+' with '+esc(PEOPLE[R.date.who].first)+' at '+esc(G.fmtTime(R.date.at))+'.</p>':''}`,[{t:'Back',alt:true,fn:()=>{G.phone();return'keep';}}]);
   $('dlgB').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{G.closeDlg();G.setWaypoint(PL[b.dataset.go]);});}};
 // home: skincare + shower shortcut
 const prevAct=G.placeAct;G.placeAct=p=>{if(p.id==='home'&&!S.stinky&&R.kit&&R.skinDay!==day()){prevAct(p);const box=$('dlgB').querySelector('.opts');if(box){const b=document.createElement('button');b.className='btn';b.innerHTML='<span>Skincare routine (10 min)</span>';b.onclick=()=>{R.skinDay=day();R.skin=Math.min(10,R.skin+2);G.advance(10);G.closeDlg();toast('Skincare done. Glowing.');};box.insertBefore(b,box.firstChild);}return;}prevAct(p);};
